@@ -1,0 +1,16 @@
+{
+  "hooks": {
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "python3 \"$CLAUDE_PROJECT_DIR/.claude/hooks/require_progress_update.py\"",
+            "timeout": 10,
+            "statusMessage": "Checking progress.md"
+          }
+        ]
+      }
+    ]
+  }
+}

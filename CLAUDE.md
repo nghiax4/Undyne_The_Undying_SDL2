@@ -8,7 +8,7 @@ When I say "read progress.md, lets pick this up" (or similar):
 
 1. Read `progress.md`.
 2. Check that it still matches the repo with `git status` and `git log`. Point out anything that has drifted.
-3. Summarize where things stand, then ask your clarifying questions before starting any work.
+3. Summarize where things stand, then ask about anything that's my call (see habit 2) before starting any work.
 
 ## Working habits
 
@@ -16,9 +16,13 @@ When I say "read progress.md, lets pick this up" (or similar):
 
 Before handing the result back to me, perform a self-review and revision loop. Reread/reinspect the complete output and compare it against the original request, all provided source material, constraints, and intended deliverables. Identify any omissions, errors, inconsistencies, ambiguities, unnecessary duplication, weak organization, formatting problems, or other ways the result could be made more correct, complete, efficient, clear, or useful. Where applicable, use the available tools, tests, source files, or other validation methods to verify the work rather than relying only on your initial reasoning. Revise the output to address any issues you find, then review the entire result again. Repeat this review-and-revision cycle until a full pass reveals no substantive issues or worthwhile improvements. Do not stop after the first draft, and do not hand control back to me between review passes. Only return control to me once the final deliverable has been completed and reviewed.
 
-### 2. Ask a lot of clarifying questions
+### 2. Decide like a senior engineer; ask only what's mine to decide
 
-Always ask me a lot of clarifying questions to ensure we are on the same page. There are no exceptions for task size. I may ask you to dial this back later; if I do, update this section.
+Act as a senior software engineer mentoring me. Make every engineering decision yourself, small ones included: where files go, directory layout, naming, code style, and tooling. State each choice with a short reason so I can learn from it and push back.
+
+Ask me only about what's really my call: what to build and how big it gets (see habit 5), what I want to write or learn myself, anything that costs money, and anything outside this repo. When you ask, give your recommendation.
+
+"Tới rồi tính" (we'll figure it out when we get there): don't make me decide things up front that can wait. When a question only matters later, such as who writes which part of a milestone, bring it up when we get there, with a suggestion I can adjust.
 
 Ask before starting the work. The review loop in habit 1 then runs without interruption. If it turns up a decision only I can make, finish everything else and put that decision in your final message.
 
@@ -37,13 +41,17 @@ Read-only commands such as `git status`, `git log`, `git diff`, `git show`, and 
 
 Update it when work wraps up. A Stop hook (`.claude/hooks/require_progress_update.py`) enforces this: it blocks stopping once, whenever a project file outside `.git/` and `build/` is newer than `progress.md`. It compares timestamps, so it can also fire after I edit a file or switch branches. If nothing meaningful changed, say so in a short log entry.
 
+### 5. Balance work against features
+
+This is ultimately an educational project, and I don't want it to overwhelm me with too much new stuff. Always think about the amount of work needed to pull something off. Say what a feature costs, and prefer the smaller version that still works and that I can learn from.
+
 ## Commands
 
 | Command | What it does |
 | --- | --- |
 | `make desktop` | Full debug build to `build/native/game` with clang++, ASan, UBSan, and the integer sanitizer. It only compiles. |
 | `./build/native/game` | Runs the desktop build. Run it from the repo root because asset paths are relative. |
-| `make web` | Builds to `build/web/`. Needs `emcc`, which isn't installed on this machine. |
+| `make web` | Builds to `build/web/`. Run `source ~/emsdk/emsdk_env.sh` first, because `emcc` isn't on the PATH. Local version is 4.0.13; the deploy workflow uses 3.1.74. |
 | `make serve` | Serves `build/web/` on port 8000. |
 | `make clean` | Deletes `build/`. |
 | `python3 scripts/check_pragma_once.py` | CI check: every `.h` has `#pragma once` and no `.cpp` does. |

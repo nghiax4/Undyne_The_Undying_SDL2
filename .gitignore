@@ -1,2 +1,5 @@
 # Ignore build artifacts
 build/
+
+# Python bytecode caches
+__pycache__/

@@ -2,11 +2,11 @@
 
 ## Handoff
 
-_Last updated: 2026-11-24_
+_Last updated: 2026-12-20_
 
 ### Current state
 
-- **Branch:** `online-multiplayer` (renamed by you from `claude-refactor-big`), one commit ahead of `main` (`b4107b4`, which adds `CLAUDE.md`, `progress.md`, and `.claude/`). That commit wasn't on GitHub when checked on 2026-11-24 (GitHub has only `main`). Code is unchanged from `main` (`a5f3778`). `CLAUDE.md` and `progress.md` have uncommitted edits.
+- **Branch:** `online-multiplayer` (renamed by you from `claude-refactor-big`), two commits ahead of `main`: `b4107b4` adds `CLAUDE.md`, `progress.md`, and `.claude/`, and `65bc60e` rewrites habit 2 and sets up the guided build. Neither was on GitHub when checked on 2026-11-24 (GitHub has only `main`). Code is unchanged from `main` (`a5f3778`). Uncommitted: edits to `progress.md` and `.gitignore` (now ignores `__pycache__/`), and the new `server/` folder (`requirements.txt`, plus `relay.py`, the relay with rooms).
 - **Build:** `make desktop` compiles with no warnings and both CI scripts pass (checked 2026-10-30). The game itself wasn't launched.
 - **Web:** Emscripten 4.0.13 is in `~/emsdk` but not on the PATH, so run `source ~/emsdk/emsdk_env.sh` before `make web` (builds successfully, not yet opened in a browser). The deploy workflow uses 3.1.74. You report the live game works on the latest iOS, and you think the pin to 3.1.74 is what fixed it, so local and deployed builds may behave differently on iPhones.
 - **Last code work:** the January 2026 migration of game objects to the `Transform` component, then the June 2026 Emscripten pin below.
@@ -20,6 +20,8 @@ The temporary play server from 2026-11-24 and its security group and key pair ar
 **Current task: online multiplayer, simultaneous version.** The practice run is done (see the Session log). Next: Claude guides you through building it in this repo as if it hadn't been done, without spoiling steps unless you ask. No multiplayer code is in this repo yet.
 
 How the guide runs (decided 2026-11-24, "tới rồi tính"): who writes each part and how much help you get are decided at the start of each milestone, not up front. Claude suggests a split and you adjust. Each milestone is cut into steps of about 15-30 minutes that each end with something working and tested, so a session can stop at any step.
+
+Decided 2026-12-20: now that the sidequest taught the basics, Claude writes the code and you review it. Claude names anything you haven't seen before in one line, and you decide to learn it or trust it; you ask about any line that doesn't make sense instead of approving it; you run the tests yourself. Retyping comes back for any part you still want to be able to write from scratch.
 
 How it plays (decided 2026-11-12 and 2026-11-24; it replaced an earlier turn-swapping design with a live view):
 
@@ -48,11 +50,31 @@ Practice run size: about 460 added non-blank lines in `src/` (about 370 of them 
 
 Practice folders: `~/undyne_sdl2_solution` (current version) and `~/.undyne_dryrun_tools` (test tools, about 3 GB, plus `turn_swap_backup` with the old turn-swapping code). Don't open the solution or show its code during the guide unless you ask. All can be deleted once the guided run is finished. Any future AWS commands need your approval, and must never touch your existing AWS project. The real iPhone test can only be done by you.
 
-Milestone 1 setup (decided 2026-11-24): the relay's Python environment is a venv outside the repo at `~/.venvs/undyne-relay`, with `websockets` pinned in `server/requirements.txt`, the same file EC2 installs from in milestone 7. Neither exists yet, and `websockets` isn't installed. Planned steps: set up the venv, a relay that echoes messages, rooms with codes, then a test script.
+**Milestone 1 (relay), done 2026-12-20.** Steps: (1) venv, (2) a one-room relay, (3) rooms with codes, (4) a test script. Step 2 changed on 2026-12-10 from "echo messages back" to "forward to the other clients, with cleanup", since the sidequest already covered echoing and its lesson 4 server is the better starting point.
+
+- Step 1 is done. The venv is at `~/.venvs/undyne-relay`, outside the repo, with `websockets==16.1.1` pinned in `server/requirements.txt`. EC2 will install from the same file in milestone 7.
+- Step 2 is done. Claude wrote `server/relay.py` on 2026-12-20 and tested it; you reviewed it (it matches lesson 4) and chose not to run it yourself. Goal: listen on port 8765 and pass each message to every other connected client, removing clients in a `finally` when they leave, like lesson 4's server. Test: two `python -m websockets ws://localhost:8765` clients (venv activated) see each other's lines, and closing one leaves the other working.
+- Step 3 is done (2026-12-20). `server/relay.py` is the senior-style version you picked after a walkthrough. Messages are plain text: `create` -> `room ABCD`; `join ABCD` -> `start` to both, or `no such room` / `room full`; anything else before a room -> `unknown message`; in a room, messages go only to the partner; when either player leaves, the room ends, and the partner gets `partner left` and is disconnected. Codes are 4 letters A-Z. The handler keeps only the room `code`; `leave_room` pops the room so it's safe to run twice; `send_quietly` skips partners whose connection already closed; logging has timestamps; the `if __name__ == "__main__":` guard lets tests import it. Holding rooms for phones and `rejoin` are milestone 3.
+- Known and accepted (2026-12-20): a player who loses signal (rather than crashing) isn't noticed until the library's default pings time out, up to about 40 seconds (`ping_interval` 20 s + `ping_timeout` 20 s, checked in the installed version); meanwhile the partner plays alone. The plan's 5-second pings (milestone 3) would be two keyword arguments to `serve(...)`; decide then.
+- Step 4, the test script, was skipped by your choice on 2026-12-20: the relay is small, was checked by hand (15 cases plus sudden drops), and will get used through real play. Revisit in milestone 3, when the relay changes (holding rooms, `rejoin`, pings); the planned small version was about 5 `unittest` tests in `server/test_relay.py` that start their own relay.
+
+**Milestone 2 (game connects) is next:** a small C++ wrapper around `emscripten/websocket.h`, web build only, with nothing added to the desktop build; done when two browser tabs exchange a message through the relay. Who writes what gets decided at its start; the default since 2026-12-20 is Claude writes, you review.
+
+**Sidequest: Python websockets, done (2026-11-24 to 2026-12-10).** You're learning it hands-on before writing the relay. Lessons live in `~/learn_python/websockets/`, one folder per lesson, and run with the relay's venv: `source ~/.venvs/undyne-relay/bin/activate` once per terminal, then `python <file>.py` from inside the lesson folder. You asked for the activate form, not the full path to the venv's Python, so commands don't bring in anything new by accident.
+
+- Lesson code stays bare: raw output (you removed my `round()` from `cook.py`, since cleanup hides data and adds new things to learn), and familiar command forms.
+- Format, taken from your earlier sidequests: rule first, then a tiny program, one multiple-choice guess at the output, then you type and run it. Short messages, one idea or hint at a time, simple English. Early lessons don't refer to the relay; the link comes at the end. No notes files or quizzes.
+- Added 2026-11-24 at your request: each lesson ends with a blank-page retype. You rename the lesson's main file, type it again from memory with no help, and run it; Claude checks it. Your goal is to type the code alone right now, because that makes it easier to read later, even once you've forgotten it. Library names (`serve`, the import path) are learned by retyping, not rebuilt by logic.
+- Plan: (1) asyncio basics from zero, as if you didn't know it: `async def`, `await`, `asyncio.run`, two tasks taking turns; (2) echo server, the handler runs once for each connection; (3) two clients at once, a set of connections, sending one client's message to the other; (4) hang-ups and cleanup with `try`/`finally`; (5) a Python client with `connect()`. Then back to relay step 2.
+- Skipped by your choice: a lesson on how WebSockets work underneath (handshake, message packing, pings). Add it if `wss://` or pings get confusing later.
+- Status: lesson 1 in progress in `01-asyncio/main.py`. Done: calling an `async def` function without `await` prints only `done` plus a "never awaited" warning (you guessed it after a nudge); with `await greet()` it prints `hello`, then `done` (guessed right). `01-asyncio/cook.py`: two `await cook(...)` calls with `asyncio.sleep(1)` ran one after another, `took 2.0035898685455322 seconds` (guessed right). With `asyncio.gather(...)` they took turns (about 1 second); you guessed they wouldn't, because you missed that `await asyncio.sleep(1)` is where `cook` yields. With `time.sleep(1)`, which never yields, it took about 2 seconds again (guessed right). **Lesson 1 is done.** Lesson 2 started in `02-echo/server.py`: an echo server that uses only `await websocket.recv()` in a `while True` loop (no `async for` yet), with `server = await serve(...)` and `serve_forever()` (no `async with`). When a client hangs up, the server prints "connection handler failed" and a `ConnectionClosedOK` traceback; that's on purpose, and lesson 4 fixes it. Done: server started with no output (guessed after a nudge); one client got its `hello` back; a second client's `hi` came back only to itself, one `echo` run per connection (guessed after a step-by-step nudge). Blank-page retype done: your `server.py` matches `server_old.py` except the variable name (`got`), and a client got its `hello` back. You first left out `await` on `recv`, `send`, and `serve_forever`, and the `asyncio.run(main())` line, and needed the fill-in-the-blanks hint for `main`. That one is kept as `server_retype1.py`. A second retype, at your request, was right with no help, and you tested it yourself. You said lesson 2 still feels "surreal"; you chose to let time settle it rather than a walk-through. A likely cause, not confirmed: the library calls `echo`, your code never does. **Lesson 2 is done.** Lesson 3 started 2026-12-09 in `03-two-clients/server.py`. Part 1: a `clients = set()` outside the handler, with each connection adding itself; two clients printed `clients: 1`, then `clients: 2` (guessed right, with the right reason: one set, shared by every run of the handler). Part 2: a loop over `clients` that skips the sender with `other != websocket`; only client 2 got client 1's `hi` (guessed right, with the right reason). Part 3: with a third client, client 1's `yo` reached clients 2 and 3 (guessed right). Blank-page retype: the loop was right first time; the only bug was a missing `await` before `serve(...)` in `main` (crash: `'serve' object has no attribute 'serve_forever'`), which you fixed from a hint pointing at the "never awaited" warning. Claude's test of the fixed file: client 2 got `hi`, client 1 got nothing. **Lesson 3 is done.** Lesson 4 started 2026-12-09 in `04-hangups/`. Part 1: on the lesson 3 server, closing client 1 then typing in client 2 got client 2 disconnected while the server kept running (you guessed the whole server would crash, because `send` to client 1 fails; half right). Explained: one server, one `echo` run per client, and an error ends only the run it happens in, which closes that client. Part 2: `finally.py` printed `start`, `cleanup`, then the error (guessed right). Part 3: `try`/`finally` around the loop with `clients.remove(websocket)`; client 2 stayed connected (guessed right), and the traceback still showed, since `finally` doesn't stop the error. Part 4: `async for message in websocket:` replaced the `while True`/`recv()` loop, and a normal leave printed `num clients: 1` with no traceback (guessed right). Blank-page retype: typed correctly from memory, but you left out `try`/`finally` on purpose, reasoning that `async for` already ends quietly. True for a normal goodbye, but a sudden drop (phone losing signal) makes `async for` raise, which skips the removal. Claude tested both with `kill -9` on a client: without `finally`, client 2 got disconnected (1011); with it, client 2 stayed connected. You understood without testing it yourself. Rule taken away: `async for` silences the normal goodbye; `finally` guarantees the cleanup for every kind of leave. Your `04-hangups/server.py` still lacks the `try`/`finally`; `server_old.py` has it. **Lesson 4 is done.** Lesson 5 started in `05-client/` (written in the plain `websocket = await connect(...)` form, no `async with`, to match your servers). Part 1: `client.py` sends `hello` to the lesson 2 echo server and printed `reply: hello` (guessed right). Part 2: the same client alone on the lesson 4 server waits forever, because that server never sends to the sender (guessed right, with the reason). Part 3: `two_clients.py` opens two connections in one script; client 2 got client 1's `hello` (guessed right). Blank-page retype of `two_clients.py`: identical to the original, no help needed. **Lesson 5 is done, and so is the sidequest.**
 
 Decisions and checks for milestone 7:
 
 - A stopped instance loses its public IP without a paid Elastic IP, which changes its free hostname, so the game's relay address would need updating and redeploying after each restart. Reusing your existing instance, or an Elastic IP, avoids this. Decide when we get there.
+- `relay.py` listens on `HOST = "localhost"`, which only accepts connections from the same machine; on EC2 it must listen on all addresses instead.
+- When the relay's output goes to a file instead of a terminal (as on a server), Python holds `print` output back in a buffer, so log lines can appear late or be lost if it's killed; seen in Claude's test on 2026-12-20. Run it with `python -u` there, or flush prints. Settled for the current `relay.py`: it logs with `logging`, which writes to stderr right away.
+- `websockets` 16 needs Python 3.10 or newer. Ubuntu 22.04 and later have it; Amazon Linux 2023's default `python3` is 3.9, so it would need its newer Python package or an older `websockets`.
 - A new always-on instance would cost roughly $7.40/month: about $3.07 for the instance, $3.65 for the IP, and $0.64 for the disk (disk figure from memory).
 - iPhone test on the deployed build: repeat what the practice run confirmed on your iPhone. The room should survive switching apps to send the invite link, and sound should come back after a tap.
 
@@ -67,6 +89,86 @@ Other candidates, in no particular order:
 - **Stray file:** nothing in the tracked files refers to `shkw3lldn0se1.png` at the repo root.
 
 ## Session log
+
+### 2026-12-20: Milestone 1 done; skipped the test script
+
+- Discussed whether the relay needs a test script. Reasons to skip: small relay, already checked by hand, real play will exercise it, more code to read. Reasons to write one: milestone 3 changes the relay's trickiest part, and you don't run manual tests. You chose to skip it for now; Claude's fallback suggestion was about 5 tests, or writing them in milestone 3.
+- Milestone 1 is done. Next: milestone 2.
+
+### 2026-12-20: Traced a sudden crash through the relay
+
+- You asked what happens if player A crashes mid-match. Traced it line by line: A's `async for` raises, "connection dropped" is logged, A's `finally` pops the room and sends `partner left` to B and closes B, and B's own cleanup finds the room gone. B's messages in between are skipped quietly or go nowhere.
+- Caught: losing signal isn't a crash. The relay only notices after the default pings time out, up to about 40 seconds. You accepted that for now, to keep the code simple.
+
+### 2026-12-20: Picked the senior relay (step 3 done)
+
+- You said you understand the senior version well now, so the walkthrough stopped after piece 2 plus the leave logic. You picked it, and Claude renamed `relay_senior.py` to `relay.py`, replacing the plain version. The 15 checks pass on the renamed file, and the CI scripts pass.
+
+### 2026-12-20: Relay keeps only the room code
+
+- Your idea: keep one variable instead of both `code` and `room`. Kept `code`, since the room can be found from its code but not the other way round. `leave_room` now pops the room out of `rooms`; whoever runs it first ends the room, and the second run returns early. New to you: `dict.get(key, default)` and `dict.pop(key, None)`.
+- Tested: the 15 checks pass, a `kill -9` mid-match sends `partner left` and closes the partner with no errors in the log, both players leaving at once (either order) ends the room cleanly, and a creator leaving alone removes the room.
+
+### 2026-12-20: Walking through the senior relay; simplified its leave logic
+
+- You found the senior version hard to read. Started a 7-piece walkthrough, starting where the program starts: pieces 1 (`main`, `if __name__`) and 2 (`handler`) done, and explained `send_quietly` with a timeline (a dead partner still in the room makes `send` raise and disconnect the sender).
+- Discussed simplifying the state. Key points: in asyncio, other code only runs at an `await`; and two rules make the order of events irrelevant: sending never crashes, and cleanup is safe to run twice. Rewrote `leave_room` that way and dropped the `rooms.get(code) is room` guard as not worth it (natural over clever). Considered dropping `partner left`; you chose to keep it, for debugging.
+- Tested: the 15 checks pass, a `kill -9` mid-match sends `partner left` and closes the partner with no errors in the log, and both players leaving at the same moment (either order) ends the room cleanly.
+
+### 2026-12-20: Wrote a senior-style version of the relay
+
+- At your request, wrote `server/relay_senior.py`: same message format, plus `string.ascii_uppercase` with `random.choices`, a docstring describing the messages, helper functions (`enter_room`, `leave_room`, `send_quietly`), `match`, type hints, `logging` with timestamps instead of `print`, an `if __name__ == "__main__":` guard, and `async with serve(...)`.
+- Behavior changes: a send to a partner whose connection already closed is skipped instead of disconnecting the sender; a sudden drop logs one line instead of a traceback; after `partner left`, the relay also closes the partner's connection; a late cleanup can't delete a newer room that reused the same code.
+- Tested: the same 15 checks pass (with "partner is closed" in place of "partner's messages go nowhere"); a `kill -9` mid-match sent `partner left`, closed the partner, and logged "connection dropped"; a direct test with fake connections showed a reused code's new room survives. Log lines reach a file right away, which settles the milestone 7 buffering note for this version.
+
+### 2026-12-20: Wrote rooms with codes (relay step 3)
+
+- Planned the message format with you, then dropped the "no I or O in codes" rule at your suggestion: personal projects should stay plain and natural, with special cases added only after a real problem. Saved that as a memory note.
+- Claude wrote step 3 into `server/relay.py`. A throwaway test script (not in the repo) passed 15 checks: unknown message, wrong code, create, start to both, room full, two rooms kept apart, messages only to the partner, `partner left`, an ended room can't be joined, and a creator who left before anyone joined. A `kill -9` of the creator mid-match also sent `partner left` (with the expected traceback in the relay's log).
+- Not yet done: your review. Step 4, the real test script in the repo, comes after.
+
+### 2026-12-20: Wrote the one-room relay
+
+- You OK'd the new split: Claude writes, you review.
+- Claude wrote `server/relay.py`: lesson 4's server with the handler named `handler`, a two-line header comment, and nothing else new.
+- Claude's test, with scripted clients: messages reached only the other client; after a normal leave and after a `kill -9` drop, the remaining client stayed connected. CI scripts pass.
+- Checked whether `await other.send(...)` lets other code run mid-loop (which could change `clients` during the loop): it didn't in 200 tries, since it only waits when the send buffer is full. A rarer gap likely remains (reasoned, not tested): a partner whose connection just closed but whose `finally` hasn't run yet would make `send` fail and disconnect the sender. Left for step 3, where the loop becomes "send to my partner".
+- Not yet done: your review and your own run.
+- Later the same day: you reviewed it, found it matches lesson 4, and chose not to run it yourself. Step 2 is done. Also gave the VS Code interpreter path (`/home/cuman/.venvs/undyne-relay/bin/python`).
+
+### 2026-12-20: Switched to Claude writes, you review (proposed)
+
+- Back for a long session. Session start check: nothing drifted; only the Handoff's "Last updated" date was a day behind.
+- You asked Claude to write `server/relay.py` so you can review it, since the retyping was for learning and you now want to review LLM output. Claude agreed, with three conditions: new things get named, no rubber-stamping, and tests carry part of the review. The trade-off is that you'll read this code well but not write it from scratch. Waiting for your OK before writing it.
+- An empty `server/relay.py` appeared; no code written yet.
+
+### 2026-12-10: Finished the websockets sidequest
+
+- Continued past midnight from the 2026-12-09 session. Lesson 4 (hang-ups and cleanup) and lesson 5 (a Python client with `connect()`) are done, each with its blank-page retype; details in the Handoff.
+- Changed relay step 2 from an echo relay to a one-room forwarding relay, since lesson 2 already covered echoing.
+- No repo code changed.
+
+### 2026-12-09: Architecture walkthrough; lesson 3 started
+
+- Back after a break. Walked you through the multiplayer architecture in 8 steps: one game copy per player, what they share, the relay, rooms and codes, the shared seed, ready messages, partner messages, and going online (`wss://`). You asked why the seed is needed; answered with the three options (send each random number, send every spear, or share a seed) and why the seed is the smallest. Noted that seeding once per match is the simplest version, and adding the attack number is a small optional safety net.
+- Found while explaining: the game seeds from `std::random_device` in `get_random` in `src/Utils.cpp`, which has two separate generators (`int` and `double`), and calls it in 7 places.
+- Did lesson 3 of the websockets sidequest, two clients talking through the server, and finished it. Did lesson 4 (hang-ups and cleanup) and finished it (see the Handoff). No repo code changed.
+
+### 2026-11-24: Started a Python websockets sidequest
+
+- You chose to learn Python `websockets` before writing the relay. Read my notes from your other projects and the `~/learn_go`, `~/learn_bash`, and `~/learn_terraform_extreme` folders to copy the sidequest format; the old chat files themselves are gone.
+- Decided: lessons in `~/learn_python/websockets/`, reusing the relay's venv. asyncio is taught from zero, at your request. The "how WebSockets work underneath" lesson is skipped.
+- Created `~/learn_python/websockets/01-asyncio/` and checked lesson 1's program in a throwaway folder first. No repo code changed.
+- Lesson 1, first program: you ran it and got `done` plus the "never awaited" warning. You asked to activate the venv instead of calling its Python by full path; the handoff now uses `source ~/.venvs/undyne-relay/bin/activate`.
+- Finished lesson 1 in `01-asyncio/` (`main.py`, `cook.py`): calling without `await` only makes a coroutine; `await` runs it to the end; `asyncio.gather` lets coroutines take turns at each `await`; `time.sleep` never yields and blocks everything. You removed my `round()` to see raw timings, and lesson code now stays bare.
+- Finished lesson 2 in `02-echo/`: one `echo` run per connection, and messages aren't shared between connections. Added a blank-page retype at the end of each lesson, at your request. Your retype worked after hints: the missing `await`s (the lesson 1 trap again), the `main` body, and the final `asyncio.run(main())` line.
+
+### 2026-11-24: Milestone 1 step 1, relay environment
+
+- Created the venv at `~/.venvs/undyne-relay` (Python 3.10.12) and installed `websockets` 16.1.1, pinned in the new `server/requirements.txt`. Added `__pycache__/` to `.gitignore`.
+- Checked: the new asyncio server and client API imports, the built-in test client (`python -m websockets <uri>`) is there, and both CI scripts pass.
+- Found for milestone 7: `websockets` 16 needs Python 3.10 or newer, which rules out Amazon Linux 2023's default Python.
+- Next: step 2, which you write.
 
 ### 2026-11-24: Changed how Claude asks questions; set up the guided build
 

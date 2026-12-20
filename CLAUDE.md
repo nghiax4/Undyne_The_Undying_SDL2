@@ -49,7 +49,7 @@ This is ultimately an educational project, and I don't want it to overwhelm me w
 
 | Command | What it does |
 | --- | --- |
-| `make desktop` | Full debug build to `build/native/game` with clang++, ASan, UBSan, and the integer sanitizer. It only compiles. |
+| `make desktop` | Full debug build to `build/native/game` with clang++, ASan, UBSan, and the integer sanitizer. It only compiles. It needs libdatachannel installed on the machine; see `third_party/README.md`. |
 | `./build/native/game` | Runs the desktop build. Run it from the repo root because asset paths are relative. |
 | `make web` | Builds to `build/web/`. Run `source ~/emsdk/emsdk_env.sh` first, because `emcc` isn't on the PATH. Local version is 4.0.13; the deploy workflow uses 3.1.74. |
 | `make serve` | Serves `build/web/` on port 8000. |
@@ -65,6 +65,7 @@ There are no unit tests. To verify a change, run `make desktop` (it should build
 - `src/core/`: the `Engine`, `Input`, `ResourceManager`, and `Scene` singletons, plus `Components.h`.
 - `src/`: game objects, each deriving from `GameObject` and overriding `update()` and `render()`.
 - `src/attacks/`: attack managers. `create_attack(id)` in `CreateAttackFromAttackId.cpp` is a switch for IDs 0-15; higher IDs pick a random attack.
+- `third_party/`: other people's code, not to be edited. `README.md` there lists each library's source, version, and license.
 
 ## Conventions
 

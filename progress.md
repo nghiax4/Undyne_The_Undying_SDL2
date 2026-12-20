@@ -6,7 +6,7 @@ _Last updated: 2026-12-20_
 
 ### Current state
 
-- **Branch:** `online-multiplayer` (renamed by you from `claude-refactor-big`), two commits ahead of `main`: `b4107b4` adds `CLAUDE.md`, `progress.md`, and `.claude/`, and `65bc60e` rewrites habit 2 and sets up the guided build. Neither was on GitHub when checked on 2026-11-24 (GitHub has only `main`). Code is unchanged from `main` (`a5f3778`). Uncommitted: edits to `progress.md` and `.gitignore` (now ignores `__pycache__/`), and the new `server/` folder (`requirements.txt`, plus `relay.py`, the relay with rooms).
+- **Branch:** `online-multiplayer` (renamed by you from `claude-refactor-big`), three commits ahead of `main`: `b4107b4` adds `CLAUDE.md`, `progress.md`, and `.claude/`; `65bc60e` rewrites habit 2 and sets up the guided build; `151eae7` adds the relay (`server/relay.py`, `server/requirements.txt`) and ignores `__pycache__/`. None of them was on GitHub when last checked (2026-12-20, GitHub has only `main`). The game's code is unchanged from `main` (`a5f3778`). Uncommitted: only edits to `progress.md` made after `151eae7`.
 - **Build:** `make desktop` compiles with no warnings and both CI scripts pass (checked 2026-10-30). The game itself wasn't launched.
 - **Web:** Emscripten 4.0.13 is in `~/emsdk` but not on the PATH, so run `source ~/emsdk/emsdk_env.sh` before `make web` (builds successfully, not yet opened in a browser). The deploy workflow uses 3.1.74. You report the live game works on the latest iOS, and you think the pin to 3.1.74 is what fixed it, so local and deployed builds may behave differently on iPhones.
 - **Last code work:** the January 2026 migration of game objects to the `Transform` component, then the June 2026 Emscripten pin below.
@@ -32,14 +32,14 @@ How it plays (decided 2026-11-12 and 2026-11-24; it replaced an earlier turn-swa
 - Each device sends where its heart is (and its shield in green mode), only when something changed. The partner's heart and shield are drawn see-through.
 - Accepted quirk: some attacks aim at your own heart, so each screen's spears follow a different player, and the partner can look like they're dodging spears that aren't there.
 - Soul colors: the room creator is red, the joiner is yellow (Justice), on both screens. In green mode your own heart still turns green; the partner's keeps its red or yellow. Colors come from one white copy of the heart sprite (`sprites/soul_white.png`), tinted with `SDL_SetTextureColorMod`.
-- Players connect with a private room code or link. Solo play stays. Multiplayer is web only; the desktop build stays solo. A disconnect ends the match, with no reconnecting.
+- Players connect with a private room code or link. Solo play stays. Desktop and web can play together (changed 2026-12-20; it was web only, with the desktop build solo). A disconnect ends the match, with no reconnecting.
 - Phones drop the connection when you switch apps, for example to send the invite link. So while a room waits for its second player, the relay holds it for 60 seconds after the creator drops, and the creator's game reconnects by itself with "rejoin <code>", retrying for up to 10 seconds. A joiner who arrives while the creator is away gets "waiting". Once the match has started, a drop still ends it. The relay also checks every 5 seconds that connections are alive.
 - The devices connect through a small Python WebSocket relay on EC2, reachable over `wss://` because the game is served over HTTPS. The server must be easy to turn off, and solo must keep working while it's off. Rewriting the relay in C++ later is an optional learning project.
 
 Build plan (each milestone leaves something working):
 
 1. **Relay server:** a Python program that passes messages between two players in a room. Test with a small script.
-2. **Game connects:** a small C++ wrapper around `emscripten/websocket.h`, with nothing added to the desktop build. Two tabs exchange a message.
+2. **Game connects:** a small C++ wrapper around libdatachannel's `rtc::WebSocket` (datachannel-wasm on the web), the same code on desktop and web. The game exchanges a message through the relay. (Changed 2026-12-20 from an `emscripten/websocket.h` wrapper, web only.)
 3. **Lobby:** Solo, Create room, and Join room in HTML in `web_templates/shell.html`. Solo must still work. Includes holding the room and reconnecting while waiting, for phones.
 4. **Same attacks, started together:** a shared random seed, and "ready" messages so an attack starts once both pressed Enter.
 5. **See your partner:** send heart and shield positions and HP, draw the partner's see-through and tinted, and show both HPs.
@@ -58,7 +58,11 @@ Practice folders: `~/undyne_sdl2_solution` (current version) and `~/.undyne_dryr
 - Known and accepted (2026-12-20): a player who loses signal (rather than crashing) isn't noticed until the library's default pings time out, up to about 40 seconds (`ping_interval` 20 s + `ping_timeout` 20 s, checked in the installed version); meanwhile the partner plays alone. The plan's 5-second pings (milestone 3) would be two keyword arguments to `serve(...)`; decide then.
 - Step 4, the test script, was skipped by your choice on 2026-12-20: the relay is small, was checked by hand (15 cases plus sudden drops), and will get used through real play. Revisit in milestone 3, when the relay changes (holding rooms, `rejoin`, pings); the planned small version was about 5 `unittest` tests in `server/test_relay.py` that start their own relay.
 
-**Milestone 2 (game connects) is next:** a small C++ wrapper around `emscripten/websocket.h`, web build only, with nothing added to the desktop build; done when two browser tabs exchange a message through the relay. Who writes what gets decided at its start; the default since 2026-12-20 is Claude writes, you review.
+**Milestone 2 (game connects) is next:** a small C++ `Network` wrapper around libdatachannel's `rtc::WebSocket`, the same code on desktop and web (changed 2026-12-20, see below); done when the game exchanges a message through the relay. Who writes what gets decided at its start; the default since 2026-12-20 is Claude writes, you review.
+
+- **The options tested (2026-12-20): how the game talks to the relay.** You asked whether one version of the network code could work on both desktop and web, so desktop players could join too. Claude tested three ways in a temp folder (`/tmp/claude-1000/s/162332522201/scratchpad/explore`, may be cleared); nothing was added to the repo. (1) The original plan: `emscripten/websocket.h` behind `#ifdef __EMSCRIPTEN__`, desktop does nothing. Smallest, but web only. (2) Plain desktop-style sockets, which Emscripten turns into a WebSocket in the web build. Worked desktop to desktop, Chromium to desktop, and Chromium to Chromium, with one source file and no `#ifdef`. Costs: the relay must become plain TCP with one message per line, browsers need `websockify` in front of it, WebSocket pings are lost, and desktop and web fail differently when the relay is down. (3) `rtc::WebSocket` from libdatachannel (desktop) and datachannel-wasm (web), which share an API. Worked in all three pairings against the unchanged `relay.py`, and builds under the project's warnings and sanitizers when its headers are included with `-isystem`. Costs: libdatachannel is a 170 MB source checkout (mostly unused WebRTC parts) built with CMake (about 20 s); desktop callbacks run on another thread, so incoming messages need a `std::mutex`; neither library was tested with Emscripten 3.1.74. Picking (2) or (3) also reverses the 2026-11-24 decision that desktop stays solo, so it's your call. (The temp folder is gone now; rebuilding the tests takes a few minutes.)
+- **Decided (2026-12-20): way (3), libdatachannel.** This reverses "desktop stays solo": desktop and web can play together. Milestone 2's new steps: (1) install libdatachannel v0.25.0 on your machine (Claude clones and builds it outside the repo; you run the `sudo` install); (2) copy datachannel-wasm v0.4.0 into `third_party/` and add the `Makefile` lines, with both builds still compiling; (3) a `Network` wrapper around `rtc::WebSocket` with no `#ifdef`, its incoming messages behind a `std::mutex`; (4) a temporary hookup in `main.cpp`, tested desktop to desktop and browser to desktop. Step 1 status: Claude downloaded v0.25.0 into `~/libdatachannel` (with its 5 bundled sub-libraries) and built it with `NO_MEDIA`, `NO_EXAMPLES` and `NO_TESTS`, with no warnings. The install would add only `/usr/local/include/rtc/`, `/usr/local/lib/libdatachannel.so*` and `/usr/local/lib/cmake/LibDataChannel/`, none of which existed before. You installed it and ran `sudo ldconfig` (2026-12-20); a tiny program with `-ldatachannel` and no extra paths compiled, found the library, and created an `rtc::WebSocket`. **Step 1 is done.** **Step 2 is done (2026-12-20):** datachannel-wasm v0.4.0 (commit `3d88eb8`) is copied unchanged into `third_party/datachannel-wasm/` (its `wasm/` folder and `LICENSE`), with `third_party/README.md` listing source, version, license, and libdatachannel's install commands (your idea). The `Makefile` links `-ldatachannel` on desktop and adds the `DATACHANNEL_WASM_*` files and flags to `make web`. `CLAUDE.md` mentions the install and `third_party/`. Checked: `make desktop` with no warnings, the game links `/usr/local/lib/libdatachannel.so.0.25` and runs for 3 seconds with no window and no sanitizer errors, `make web` builds, and both CI scripts pass. No game code uses it yet. Before shipping: `third_party/` must be committed, since `make web` in the deploy needs it. Next: step 3, the `Network` wrapper. Not yet checked: datachannel-wasm with Emscripten 3.1.74 (deploy version); decide how when we get there.
+- **How we got there (earlier 2026-12-20):** (2) is out: you felt it uses a feature meant for porting old programs in a way its makers didn't intend, and Claude agreed. Disk space and threads don't bother you (you took CS537). You're leaning to (3) and taking time to think. Claude still leans to (1), since it's smaller and only `Network.cpp` would change if you switched to (3) later. Setup worked out if (3) is picked: no submodules. Build and install libdatachannel once on your machine, like SDL2, with three CMake commands (the `install` step needs `sudo`; it isn't in Ubuntu 22.04's `apt`). Copy datachannel-wasm (8 `.cpp` and 2 `.js` files, under 400 KB, MIT license) into `third_party/datachannel-wasm/`. The `Makefile` gains about two lines; the project itself never uses CMake.
 
 **Sidequest: Python websockets, done (2026-11-24 to 2026-12-10).** You're learning it hands-on before writing the relay. Lessons live in `~/learn_python/websockets/`, one folder per lesson, and run with the relay's venv: `source ~/.venvs/undyne-relay/bin/activate` once per terminal, then `python <file>.py` from inside the lesson folder. You asked for the activate form, not the full path to the venv's Python, so commands don't bring in anything new by accident.
 
@@ -80,6 +84,8 @@ Decisions and checks for milestone 7:
 
 Other candidates, in no particular order:
 
+- **Python build script instead of the `Makefile` (raised 2026-12-20):** possible, but likely about the same size, and `deploy.yml` would need to change from `make web`. Not part of multiplayer.
+
 - **Next step for the ECS refactor:** `Transform` is still the only component. `HelpText`, `SelectedMenuButtonContainer`, `VirtualController`, and the attack managers don't use it, and from a read of their code that looks reasonable, since they have fixed or no positions. Whether more components are worth adding is undecided.
 - **Web optimization:** `make web` passes no `-O` flag, so the deployed build isn't optimized. Not yet checked whether this causes any real problem.
 - **Stale CI check:** `scripts/check_attack_manager_files.py` looks for `Attack_<n>_Manager` files, which no longer exist, so it checks nothing.
@@ -89,6 +95,28 @@ Other candidates, in no particular order:
 - **Stray file:** nothing in the tracked files refers to `shkw3lldn0se1.png` at the repo root.
 
 ## Session log
+
+### 2026-12-20: Added datachannel-wasm and the Makefile lines (milestone 2 step 2)
+
+- You asked for a README in `third_party/`, accepting the small risk of text drifting since this project is small. Claude wrote it, copied datachannel-wasm v0.4.0 in, edited the `Makefile`, and added two lines to `CLAUDE.md`. Both builds and both CI scripts pass. Step 2 done.
+
+### 2026-12-20: Installed libdatachannel (milestone 2 step 1)
+
+- Claude built v0.25.0 in `~/libdatachannel`; you installed it into `/usr/local` with `sudo -S` from this chat (your call, since `sudo` can't prompt here) and ran `sudo ldconfig`. Checked with a tiny program that links it. Step 1 done.
+
+### 2026-12-20: Picked libdatachannel for the network code
+
+- You asked whether way (3) uses the libraries against their purpose. It doesn't: WebSocket is a listed libdatachannel feature, and datachannel-wasm exists so the same code builds for desktop and browser. You picked it. Milestone 2 now has four steps (see the Handoff).
+
+### 2026-12-20: Narrowed the network choice; you're thinking it over
+
+- Dropped way (2), plain sockets with Emscripten's translation. Discussed how a senior would compare (1) `#ifdef` and (3) libdatachannel: (1) is the smallest and meets today's need; (3) gives desktop multiplayer and desktop testing with sanitizers. Worked out (3)'s setup without submodules or CMake in the project.
+- You asked about replacing the `Makefile` with a Python build script. Claude suggested keeping it for now: it's 63 lines of plain named commands, and the deploy workflow runs `make web`. Added as a candidate below.
+
+### 2026-12-20: Tested ways to share network code between desktop and web
+
+- You asked whether the network code could be written once and work on both desktop and web, instead of `#ifdef __EMSCRIPTEN__` with a do-nothing desktop. You allowed libraries, relay changes, and internet use.
+- Claude tested in a temp folder, using a headless Chromium (Playwright) as the real browser. Plain sockets plus Emscripten's WebSocket translation and `websockify` worked in every pairing, but need a plain-TCP relay. libdatachannel plus datachannel-wasm worked in every pairing against the unchanged `relay.py`. Details and costs are in the Handoff. No repo files changed except this one; all test servers were stopped.
 
 ### 2026-12-20: Milestone 1 done; skipped the test script
 

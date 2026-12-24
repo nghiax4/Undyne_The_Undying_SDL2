@@ -2,14 +2,14 @@
 
 ## Handoff
 
-_Last updated: 2026-12-24_
+_Last updated: 2026-12-25_
 
 ### Current state
 
-- **Branch:** `online-multiplayer` (renamed by you from `claude-refactor-big`), seven commits ahead of `main`: `b4107b4` adds `CLAUDE.md`, `progress.md`, and `.claude/`; `65bc60e` rewrites habit 2 and sets up the guided build; `151eae7` adds the relay (`server/relay.py`, `server/requirements.txt`) and ignores `__pycache__/`; `f302640` adds `third_party/datachannel-wasm/` and the `Makefile` lines; `6b7023f` adds the `Network` wrapper; `9ff194a` builds the desktop game with clang 22; `5c12087` adds the temporary step 4 hookup, finishing milestone 2. None of them was on GitHub when last checked (2026-12-21, from local refs only, no fetch). Uncommitted: milestone 3 step 1 (`src/Lobby.h`, `src/Lobby.cpp`, `src/main.cpp`, `src/GameManager.cpp`) and `progress.md`; tested by you, ready to commit.
+- **Branch:** `online-multiplayer` (renamed by you from `claude-refactor-big`), eight commits ahead of `main`: `b4107b4` adds `CLAUDE.md`, `progress.md`, and `.claude/`; `65bc60e` rewrites habit 2 and sets up the guided build; `151eae7` adds the relay (`server/relay.py`, `server/requirements.txt`) and ignores `__pycache__/`; `f302640` adds `third_party/datachannel-wasm/` and the `Makefile` lines; `6b7023f` adds the `Network` wrapper; `9ff194a` builds the desktop game with clang 22; `5c12087` adds the temporary step 4 hookup, finishing milestone 2; `262ecc7` adds the in-game lobby menu with Solo (milestone 3 step 1). None of them was on GitHub when last checked (2026-12-21, from local refs only, no fetch). Uncommitted: milestone 3 step 2 (`src/MultiplayerSession.h`, `src/Lobby.h`, `src/Lobby.cpp`) and `progress.md`; tested, ready to commit.
 - **Build:** `make desktop` compiles with clang 22 (`clang++-22`, since 2026-12-24) with no warnings, and both CI scripts pass. The game runs without crashing and without `setarch -R` (20 of 20 headless runs). The lobby (milestone 3 step 1) was tested headless by Claude on desktop and by you on your iPhone.
 - **Web:** Emscripten 4.0.13 is in `~/emsdk` but not on the PATH, so run `source ~/emsdk/emsdk_env.sh` before `make web` (builds successfully; opened in Chrome on Windows on 2026-12-24 for milestone 2's test, and a 3.1.74 build also worked in headless Chromium). The deploy workflow uses 3.1.74. You report the live game works on the latest iOS, and you think the pin to 3.1.74 is what fixed it, so local and deployed builds may behave differently on iPhones.
-- **Last code work:** milestone 3 step 1 (2026-12-24): an in-game lobby menu where Solo works; the temporary hookup is gone. **Start here next session: commit step 1 if it isn't yet, then step 2 (Create room), under Next steps.**
+- **Last code work:** milestone 3 step 2 (2026-12-24): Create room shows the code and starts the battle when a partner joins. **Start here next session: commit step 2 if it isn't yet, then step 3 (Join room), under Next steps.**
 
 ### Nothing running on AWS
 
@@ -44,7 +44,7 @@ Build plan (each milestone leaves something working):
 4. **Same attacks, started together:** a shared random seed, and "ready" messages so an attack starts once both pressed Enter.
 5. **See your partner:** send heart and shield positions and HP, draw the partner's see-through and tinted, and show both HPs.
 6. **Disconnects:** show a message and end the match.
-7. **Go online:** holding the room and reconnecting while waiting, for phones (moved from milestone 3 on 2026-12-24); maybe an invite link; EC2, `wss://`, the off switch, and a real iPhone test on the deployed build (Emscripten 3.1.74).
+7. **Go online:** pick where the relay runs: ngrok from your computer (works only while it's on; ngrok's free plan is enough once the game page is on GitHub Pages) or EC2 (always on, about $7.40/month); holding the room and reconnecting while waiting, for phones (moved from milestone 3 on 2026-12-24); maybe an invite link; EC2, `wss://`, the off switch, and a real iPhone test on the deployed build (Emscripten 3.1.74).
 
 Practice run size: about 460 added non-blank lines in `src/` (about 370 of them in the three new parts: the network wrapper, the multiplayer session, and the partner's heart), plus the relay (about 160 lines) and lobby. That's less than the turn-swapping version's roughly 740. Data: one moving player sent about 1 KB per 10-second attack; a player standing still sends almost nothing.
 
@@ -67,8 +67,10 @@ Practice folders: `~/undyne_sdl2_solution` (current version) and `~/.undyne_dryr
 
 **Milestone 3 (lobby) is in progress.** Decided 2026-12-24: the lobby is drawn in the game, so desktop and web share it; Claude writes, you review. Room codes are typed on a keyboard, or tapped on A-Z keys drawn on the join screen, which press the matching keys through `Input` like the existing touch buttons, so there's no `#ifdef`. The keys are sized for phones held sideways, nothing special for upright (your call: nobody plays upright). Ruled out: an arcade-style letter picker (annoying to use), and the browser's `prompt()` box (it freezes the game while open, which risks timing bugs such as a stuck button). Moved to milestone 7: the phone room-holding and the invite link. Steps:
 
-1. **Menu, Solo works: done 2026-12-24.** `Lobby` draws Solo / Create room / Join room with the red heart as the cursor and removes itself when Solo is picked; `main.cpp` then calls `spawn_battle_objects()`. The other two items don't do anything yet. `GameManager` now starts an attack on a fresh Enter press (`is_key_pressed`), otherwise the Enter that picks Solo would also start the first attack; so holding Enter no longer chains attacks. The temporary hookup and its command-line arguments are gone, so nothing uses `Network` until step 2. Checked: `make desktop` has no warnings, `make web` builds with Emscripten 4.0.13 and 3.1.74, you tried the 3.1.74 build on your iPhone through `make share-web-publicly` and it seems to work, both CI scripts pass, and two scripted headless runs with screenshots under the sanitizers (moving and wrapping, Enter on the unfinished items, holding Enter through Solo and through the end of an attack).
-2. Create room: show the code, start both games when the partner joins. Test with a small throwaway script as the partner.
+1. **Menu, Solo works: done 2026-12-24 (`262ecc7`).** `Lobby` draws Solo / Create room / Join room with the red heart as the cursor and removes itself when Solo is picked; `main.cpp` then calls `spawn_battle_objects()`. `GameManager` now starts an attack on a fresh Enter press (`is_key_pressed`), otherwise the Enter that picks Solo would also start the first attack; so holding Enter no longer chains attacks. The temporary hookup and its command-line arguments are gone, so nothing uses `Network` until step 2. Checked: `make desktop` has no warnings, `make web` builds with Emscripten 4.0.13 and 3.1.74, you tried the 3.1.74 build on your iPhone through `make share-web-publicly` and it seems to work, both CI scripts pass, and two scripted headless runs with screenshots under the sanitizers (moving and wrapping, Enter on the unfinished items, holding Enter through Solo and through the end of an attack).
+2. **Create room: written 2026-12-24, works on your iPhone (2026-12-25).** Picking it spawns `MultiplayerSession` (`src/MultiplayerSession.h`), a game object that owns the `Network` and connects to `ws://localhost:8765`. It's separate from `Lobby` because the connection must outlive the lobby: closing it ends the match for the partner. In solo it never exists. `Lobby` now has two screens: the menu, and waiting ("Connecting...", then `ROOM ABCD` with "Waiting for partner..."); on `start` it removes itself and the battle begins. Each side still plays its own separate fight (milestone 4). Join room does nothing yet. With the relay off, the game stays on "Connecting..." until restarted (step 4). Checked: `make desktop` has no warnings, `make web` builds with 3.1.74 (not opened in a browser), both CI scripts pass, and scripted headless runs under the sanitizers: relay off (no crash), Solo (no connections at the relay), and Create with a scripted partner (the partner got `start`, stayed connected through the battle, and got `partner left` only when the game closed). To test by hand, the partner can be `python -m websockets ws://localhost:8765` and `join <code>`.
+   - **iPhone test through ngrok: passed (2026-12-25).** Safari on your iPhone created room `UITW` over `wss://`, you joined it from your computer with `python -m websockets`, and the battle started on the phone. So the web networking works on a real iPhone; still untested there: two game clients playing together, and switching apps. You wanted to test the phone early instead of in milestone 7, and bought ngrok Hobbyist ($10/month, renews 2027-01-24 unless you cancel) so the relay has its own address, `undyne-relay.ngrok.app`; the game page keeps using `make share-web-publicly`. `build/web/` holds a 3.1.74 build made from a temporary copy with `wss://undyne-relay.ngrok.app` in place of `ws://localhost:8765`; the repo's code still says `localhost`, so running `make web` replaces it.
+   - **Found while setting it up: the desktop game can't connect to ngrok over `wss://`.** libdatachannel v0.25.0 offers only the P-256 curve in the TLS handshake (`src/impl/tlstransport.cpp`, `SSL_CTX_set1_groups_list(mCtx, "P-256")`), and ngrok's domain refuses it (confirmed with `openssl s_client -groups`). Python and curl connect fine. Browsers use their own TLS, so the web build shouldn't be affected. Desktop with `ws://localhost` still works. Decide in milestone 7, when picking where the relay runs.
 3. Join room, with the A-Z keys. You can check their size on your iPhone.
 4. Errors (no such room, room full, relay off) and a way back to the menu.
 
@@ -103,6 +105,7 @@ Decisions and checks for milestone 7:
 
 Other candidates, in no particular order:
 
+- **Your first open-source contribution (raised 2026-12-25, discuss later):** libdatachannel offers only the P-256 curve, which is why the desktop game can't connect to ngrok (details under milestone 3 step 2). Before proposing a fix, check whether a newer version or an existing issue already covers it, and why it's limited to P-256.
 - **Python build script instead of the `Makefile` (raised 2026-12-20):** possible, but likely about the same size, and `deploy.yml` would need to change from `make web`. Not part of multiplayer.
 
 - **Next step for the ECS refactor:** `Transform` is still the only component. `HelpText`, `SelectedMenuButtonContainer`, `VirtualController`, and the attack managers don't use it, and from a read of their code that looks reasonable, since they have fixed or no positions. Whether more components are worth adding is undecided.
@@ -114,6 +117,19 @@ Other candidates, in no particular order:
 - **Stray file:** nothing in the tracked files refers to `shkw3lldn0se1.png` at the repo root.
 
 ## Session log
+
+### 2026-12-25: Create room works on your iPhone
+
+- You're interested in fixing libdatachannel's curve limit as your first open-source contribution; saved to discuss later.
+- You ran the ngrok test: the phone created a room through your relay, and the battle started when you joined from your computer. Milestone 3 step 2 is done; next is step 3, Join room.
+
+### 2026-12-25: Set up an early iPhone test of Create room through ngrok
+
+- You wanted to test on your iPhone now rather than wait for milestone 7. We compared `cloudflared`, the same Wi-Fi (needs Windows port forwarding), and paid ngrok; you bought ngrok Hobbyist and made the relay's domain. Claude checked the relay through it with a Python client (works) and the desktop game (fails, see the Handoff). Claude's test relay and tunnel were stopped.
+
+### 2026-12-24: Wrote Create room (milestone 3 step 2)
+
+- You reviewed the lobby menu, asked how `Lobby::render()` works, and committed step 1 (`262ecc7`). Claude then wrote and tested Create room; details are in the Handoff. Waiting for your review and test.
 
 ### 2026-12-24: Lobby menu works on your iPhone
 

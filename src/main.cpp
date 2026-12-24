@@ -13,6 +13,7 @@
 #include "VirtualController.h"
 #include "core/Engine.h"
 #include "core/Input.h"
+#include "core/Network.h"
 #include "core/ResourceManager.h"
 #include "core/Scene.h"
 #include <SDL2/SDL.h>
@@ -22,6 +23,7 @@
 #include <memory>
 #include <stdexcept>
 #include <stdio.h>
+#include <string>
 #include <vector>
 
 constexpr Uint32 FPS = 100;
@@ -61,7 +63,7 @@ void start_music() {
     Mix_PlayMusic(song.get(), -1);
 }
 
-int main(int, char *[]) {
+int main(int argc, char *argv[]) {
     Engine::get().init("Undyne SDL2 Refactored");
 
     Scene::get().spawn(std::make_unique<Player>(1, 1));
@@ -88,6 +90,14 @@ int main(int, char *[]) {
 
     start_music();
 
+    // TEMPORARY (milestone 2 step 4): exchanges messages through the relay to test Network.
+    // With no arguments the game creates a room; with a room code as its argument it joins that room.
+    // Milestone 3's lobby replaces this.
+    Network network;
+    network.connect("ws://localhost:8765");
+    const std::string join_code = argc > 1 ? argv[1] : "";
+    bool sent_first_message = false;
+
     bool running = true;
 
     SDL_Event event;
@@ -106,6 +116,18 @@ int main(int, char *[]) {
         // Force virtual controller and input handler to update first before any other objects
         static_cast<VirtualController *>(Scene::get().find_object_by_name("VirtualController"))->update();
         Input::get().update();
+
+        // TEMPORARY (milestone 2 step 4), see above
+        if (!sent_first_message && network.is_open()) {
+            network.send(join_code.empty() ? "create" : "join " + join_code);
+            sent_first_message = true;
+        }
+        for (const std::string &message : network.poll_messages()) {
+            printf("network: %s\n", message.c_str());
+            if (message == "start") {
+                network.send("hello");
+            }
+        }
 
         Scene::get().cleanup_marked_objects();
 

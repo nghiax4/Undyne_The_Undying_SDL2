@@ -5,7 +5,7 @@ BUILD_DIRECTORY = build
 DESKTOP_OUTPUT_DIRECTORY = $(BUILD_DIRECTORY)/native
 WEB_OUTPUT_DIRECTORY = $(BUILD_DIRECTORY)/web
 
-DESKTOP_COMPILER = clang++
+DESKTOP_COMPILER = clang++-22
 DEBUG_FLAGS = -g -O0
 SANITIZER_FLAGS = -fno-omit-frame-pointer -fsanitize=address,undefined,integer
 WARNING_FLAGS = -Wall -Wextra -Wpedantic -Wconversion -Wsign-conversion -Wshadow -Wnon-virtual-dtor -Woverloaded-virtual -Wnull-dereference -Wdouble-promotion -Wformat=2 -Wundef -Wcast-align

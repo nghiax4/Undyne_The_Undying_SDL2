@@ -49,7 +49,7 @@ This is ultimately an educational project, and I don't want it to overwhelm me w
 
 | Command | What it does |
 | --- | --- |
-| `make desktop` | Full debug build to `build/native/game` with clang++, ASan, UBSan, and the integer sanitizer. It only compiles. It needs libdatachannel installed on the machine; see `third_party/README.md`. |
+| `make desktop` | Full debug build to `build/native/game` with clang++-22, ASan, UBSan, and the integer sanitizer. It only compiles. It needs clang 22 from apt.llvm.org (Ubuntu's clang 14 sanitizers crash at random on newer kernels) and libdatachannel installed on the machine; see `third_party/README.md`. |
 | `./build/native/game` | Runs the desktop build. Run it from the repo root because asset paths are relative. |
 | `make web` | Builds to `build/web/`. Run `source ~/emsdk/emsdk_env.sh` first, because `emcc` isn't on the PATH. Local version is 4.0.13; the deploy workflow uses 3.1.74. |
 | `make serve` | Serves `build/web/` on port 8000. |

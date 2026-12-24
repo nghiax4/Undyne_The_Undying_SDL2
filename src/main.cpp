@@ -4,6 +4,7 @@
 #include "GameObject.h"
 #include "HealthPointText.h"
 #include "HelpText.h"
+#include "Lobby.h"
 #include "MenuButton.h"
 #include "Player.h"
 #include "SelectedMenuButtonContainer.h"
@@ -13,7 +14,6 @@
 #include "VirtualController.h"
 #include "core/Engine.h"
 #include "core/Input.h"
-#include "core/Network.h"
 #include "core/ResourceManager.h"
 #include "core/Scene.h"
 #include <SDL2/SDL.h>
@@ -23,7 +23,6 @@
 #include <memory>
 #include <stdexcept>
 #include <stdio.h>
-#include <string>
 #include <vector>
 
 constexpr Uint32 FPS = 100;
@@ -63,9 +62,7 @@ void start_music() {
     Mix_PlayMusic(song.get(), -1);
 }
 
-int main(int argc, char *argv[]) {
-    Engine::get().init("Undyne SDL2 Refactored");
-
+void spawn_battle_objects() {
     Scene::get().spawn(std::make_unique<Player>(1, 1));
 
     std::vector<std::unique_ptr<MenuButton>> menu_buttons = init_menu_buttons(0.2 * Engine::SCREEN_WIDTH);
@@ -84,20 +81,18 @@ int main(int argc, char *argv[]) {
     Scene::get().spawn(std::make_unique<GameManager>());
     Scene::get().spawn(std::make_unique<HealthPointText>(Engine::SCREEN_WIDTH / 2, (battle_box_transform->m_y_center + battle_box_transform->m_height / 2 + first_btn_y_center - first_btn_height / 2) / 2));
     Scene::get().spawn(std::make_unique<BattleText>());
-    Scene::get().spawn(std::make_unique<HelpText>());
+}
 
+int main(int, char *[]) {
+    Engine::get().init("Undyne SDL2 Refactored");
+
+    Scene::get().spawn(std::make_unique<Lobby>());
+    Scene::get().spawn(std::make_unique<HelpText>());
     Scene::get().spawn(std::make_unique<VirtualController>());
 
     start_music();
 
-    // TEMPORARY (milestone 2 step 4): exchanges messages through the relay to test Network.
-    // With no arguments the game creates a room; with a room code as its argument it joins that room.
-    // Milestone 3's lobby replaces this.
-    Network network;
-    network.connect("ws://localhost:8765");
-    const std::string join_code = argc > 1 ? argv[1] : "";
-    bool sent_first_message = false;
-
+    bool battle_started = false;
     bool running = true;
 
     SDL_Event event;
@@ -117,19 +112,13 @@ int main(int argc, char *argv[]) {
         static_cast<VirtualController *>(Scene::get().find_object_by_name("VirtualController"))->update();
         Input::get().update();
 
-        // TEMPORARY (milestone 2 step 4), see above
-        if (!sent_first_message && network.is_open()) {
-            network.send(join_code.empty() ? "create" : "join " + join_code);
-            sent_first_message = true;
-        }
-        for (const std::string &message : network.poll_messages()) {
-            printf("network: %s\n", message.c_str());
-            if (message == "start") {
-                network.send("hello");
-            }
-        }
-
         Scene::get().cleanup_marked_objects();
+
+        // The lobby removes itself once the player has chosen how to play
+        if (!battle_started && !Scene::get().object_exists("Lobby")) {
+            spawn_battle_objects();
+            battle_started = true;
+        }
 
         Scene::get().update_all();
 

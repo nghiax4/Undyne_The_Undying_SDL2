@@ -39,7 +39,7 @@ void GameManager::update() {
         }
     }
 
-    if (m_current_turn == Turn::PlayerTurn && Input::get().is_key_down(SDL_SCANCODE_RETURN)) {
+    if (m_current_turn == Turn::PlayerTurn && Input::get().is_key_pressed(SDL_SCANCODE_RETURN)) {
         m_current_turn = Turn::EnemyTurn;
         play_attack(m_current_attack_idx);
     }

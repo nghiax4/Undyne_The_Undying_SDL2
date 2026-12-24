@@ -62,7 +62,7 @@ There are no unit tests. To verify a change, run `make desktop` (it should build
 ## Code layout
 
 - `src/main.cpp`: spawns the objects and runs the frame loop at 100 FPS.
-- `src/core/`: the `Engine`, `Input`, `ResourceManager`, and `Scene` singletons, plus `Components.h`.
+- `src/core/`: the `Engine`, `Input`, `ResourceManager`, and `Scene` singletons, plus `Components.h` and `Network` (the connection to the relay; not a singleton, so solo play never creates one).
 - `src/`: game objects, each deriving from `GameObject` and overriding `update()` and `render()`.
 - `src/attacks/`: attack managers. `create_attack(id)` in `CreateAttackFromAttackId.cpp` is a switch for IDs 0-15; higher IDs pick a random attack.
 - `third_party/`: other people's code, not to be edited. `README.md` there lists each library's source, version, and license.

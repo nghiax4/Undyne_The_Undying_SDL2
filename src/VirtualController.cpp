@@ -43,6 +43,31 @@ VirtualController::VirtualController() {
     double enter_center_y = dpad_center_y;
 
     m_buttons.push_back({make_rect(enter_center_x, enter_center_y, enter_width, btn_size), 0.0, SDL_SCANCODE_RETURN, true});
+
+    // -- LETTER KEYS --
+    m_letter_font = ResourceManager::get().get_font("fonts/determination-mono.otf", static_cast<int>(Engine::SCREEN_HEIGHT * 0.05));
+
+    const std::vector<std::string> LETTER_ROWS = {"QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"};
+    constexpr double KEY_SPACING_X = Engine::SCREEN_WIDTH * 0.1;
+    constexpr double KEY_SPACING_Y = Engine::SCREEN_HEIGHT * 0.11;
+    constexpr double KEY_WIDTH = KEY_SPACING_X * 0.9;
+    constexpr double KEY_HEIGHT = KEY_SPACING_Y * 0.9;
+
+    double key_y_center = Engine::SCREEN_HEIGHT * 0.375;
+    double key_x_center = 0;
+    for (const std::string &row : LETTER_ROWS) {
+        key_x_center = Engine::SCREEN_WIDTH / 2 - KEY_SPACING_X * static_cast<double>(row.size() - 1) / 2;
+        for (char letter : row) {
+            // SDL's scancodes for A-Z are in alphabetical order
+            SDL_Scancode scancode = static_cast<SDL_Scancode>(SDL_SCANCODE_A + (letter - 'A'));
+            m_letter_keys.push_back({make_rect(key_x_center, key_y_center, KEY_WIDTH, KEY_HEIGHT), scancode, std::string(1, letter)});
+            key_x_center += KEY_SPACING_X;
+        }
+        key_y_center += KEY_SPACING_Y;
+    }
+
+    // Backspace goes right after M, the last letter
+    m_letter_keys.push_back({make_rect(key_x_center, key_y_center - KEY_SPACING_Y, KEY_WIDTH, KEY_HEIGHT), SDL_SCANCODE_BACKSPACE, "<-"});
 }
 
 void VirtualController::update() {
@@ -68,8 +93,19 @@ void VirtualController::update() {
             SDL_Point touch_point = {touch_x, touch_y};
 
             for (const auto &button : m_buttons) {
+                if (m_show_letter_keys && !button.m_is_enter_key)
+                    continue;
+
                 if (SDL_PointInRect(&touch_point, &button.m_screen_area)) {
                     Input::get().set_virtual_key(button.m_scancode_target, true);
+                }
+            }
+
+            if (m_show_letter_keys) {
+                for (const auto &key : m_letter_keys) {
+                    if (SDL_PointInRect(&touch_point, &key.m_screen_area)) {
+                        Input::get().set_virtual_key(key.m_scancode_target, true);
+                    }
                 }
             }
         }
@@ -78,11 +114,25 @@ void VirtualController::update() {
 
 void VirtualController::render() {
     for (const auto &button : m_buttons) {
+        if (m_show_letter_keys && !button.m_is_enter_key)
+            continue;
+
         SmartTexture texture = button.m_is_enter_key ? m_enter_texture : m_arrow_texture;
 
         double x_center = button.m_screen_area.x + button.m_screen_area.w / 2.0;
         double y_center = button.m_screen_area.y + button.m_screen_area.h / 2.0;
 
         Engine::get().draw_texture(texture, x_center, y_center, button.m_screen_area.w, button.m_screen_area.h, button.m_rotation_angle_deg, 128);
+    }
+
+    if (m_show_letter_keys) {
+        constexpr SDL_Color GRAY = {128, 128, 128, 255};
+        for (const auto &key : m_letter_keys) {
+            double x_center = key.m_screen_area.x + key.m_screen_area.w / 2.0;
+            double y_center = key.m_screen_area.y + key.m_screen_area.h / 2.0;
+
+            Engine::get().draw_rect(x_center, y_center, key.m_screen_area.w, key.m_screen_area.h, GRAY, false);
+            Engine::get().draw_text(m_letter_font, key.m_label, x_center, y_center, GRAY, true);
+        }
     }
 }

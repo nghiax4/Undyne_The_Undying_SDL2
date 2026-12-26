@@ -114,8 +114,9 @@ int main(int, char *[]) {
 
         Scene::get().cleanup_marked_objects();
 
-        // The lobby removes itself once the player has chosen how to play
-        if (!battle_started && !Scene::get().object_exists("Lobby")) {
+        // The screens before the battle remove themselves when they're done (see Lobby.h)
+        bool in_lobby_screens = Scene::get().object_exists("Lobby") || Scene::get().object_exists("CodeEntry") || Scene::get().object_exists("WaitingRoom");
+        if (!battle_started && !in_lobby_screens) {
             spawn_battle_objects();
             battle_started = true;
         }

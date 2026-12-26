@@ -1,6 +1,9 @@
 #include "WaitingRoom.h"
+#include "Lobby.h"
 #include "MultiplayerSession.h"
+#include "VirtualController.h"
 #include "core/Engine.h"
+#include "core/Input.h"
 #include "core/Scene.h"
 #include <memory>
 
@@ -9,12 +12,36 @@ WaitingRoom::WaitingRoom(const std::string &room_request) {
 
     m_font = ResourceManager::get().get_font("fonts/determination-mono.otf", static_cast<int>(Engine::SCREEN_HEIGHT * 0.07));
     m_room_request = room_request;
+    show_back_button(true);
 
     // Starts connecting to the relay
     Scene::get().spawn(std::make_unique<MultiplayerSession>());
 }
 
+void WaitingRoom::show_back_button(bool show) {
+    static_cast<VirtualController *>(Scene::get().find_object_by_name("VirtualController"))->m_show_back_button = show;
+}
+
+void WaitingRoom::go_back_to_menu() {
+    show_back_button(false);
+
+    // Removing the session closes the connection, and the relay then ends the room
+    Scene::get().find_object_by_name("MultiplayerSession")->m_to_be_removed = true;
+
+    Scene::get().spawn(std::make_unique<Lobby>());
+    m_to_be_removed = true;
+}
+
 void WaitingRoom::update() {
+    if (Input::get().is_key_pressed(SDL_SCANCODE_ESCAPE)) {
+        go_back_to_menu();
+        return;
+    }
+
+    if (!m_error.empty()) {
+        return; // Only going back is left to do
+    }
+
     Network &network = static_cast<MultiplayerSession *>(Scene::get().find_object_by_name("MultiplayerSession"))->m_network;
 
     if (!m_request_sent && network.is_open()) {
@@ -23,20 +50,37 @@ void WaitingRoom::update() {
     }
 
     // The relay answers "create" with "room ABCD", and sends both players "start"
-    // once the partner joins (see server/relay.py)
+    // once the partner joins. If joining fails, it sends the reason (see server/relay.py)
     const std::string ROOM_PREFIX = "room ";
     for (const std::string &message : network.poll_messages()) {
-        if (message.find(ROOM_PREFIX) == 0) {
-            m_room_code = message.substr(ROOM_PREFIX.size());
-        } else if (message == "start") {
+        if (message == "start") {
+            show_back_button(false);
             m_to_be_removed = true;
+            return;
+        } else if (message == "no such room") {
+            m_error = "No such room";
+            return;
+        } else if (message == "room full") { // Checked before ROOM_PREFIX, which it also starts with
+            m_error = "Room is full";
+            return;
+        } else if (message.find(ROOM_PREFIX) == 0) {
+            m_room_code = message.substr(ROOM_PREFIX.size());
         }
+    }
+
+    if (network.is_closed()) {
+        m_error = "Can't reach the server";
     }
 }
 
 void WaitingRoom::render() {
     constexpr SDL_Color WHITE = {255, 255, 255, 0};
     constexpr double X_CENTER = Engine::SCREEN_WIDTH / 2;
+
+    if (!m_error.empty()) {
+        Engine::get().draw_text(m_font, m_error, X_CENTER, Engine::SCREEN_HEIGHT * 0.3, WHITE, true);
+        return;
+    }
 
     if (m_room_code.empty()) {
         Engine::get().draw_text(m_font, "Connecting...", X_CENTER, Engine::SCREEN_HEIGHT * 0.3, WHITE, true);

@@ -14,5 +14,6 @@ struct CodeEntry : public GameObject {
     void render() override;
 
   private:
-    void show_letter_keys(bool show);
+    // The A-Z keys and the back button
+    void show_touch_keys(bool show);
 };

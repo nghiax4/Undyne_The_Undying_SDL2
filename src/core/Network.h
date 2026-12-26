@@ -17,6 +17,9 @@ class Network {
 
     bool is_open() const;
 
+    // True once connecting has failed or the connection has ended.
+    bool is_closed() const;
+
     // Returns false if the message couldn't be sent, e.g. when not connected.
     bool send(const std::string &text);
 

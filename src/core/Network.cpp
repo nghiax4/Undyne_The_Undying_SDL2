@@ -18,6 +18,10 @@ bool Network::is_open() const {
     return m_websocket.isOpen();
 }
 
+bool Network::is_closed() const {
+    return m_websocket.isClosed();
+}
+
 bool Network::send(const std::string &text) {
     // When not connected, desktop throws and the web returns false; this makes both return false
     try {

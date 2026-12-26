@@ -45,7 +45,7 @@ VirtualController::VirtualController() {
     m_buttons.push_back({make_rect(enter_center_x, enter_center_y, enter_width, btn_size), 0.0, SDL_SCANCODE_RETURN, true});
 
     // -- LETTER KEYS --
-    m_letter_font = ResourceManager::get().get_font("fonts/determination-mono.otf", static_cast<int>(Engine::SCREEN_HEIGHT * 0.05));
+    m_text_key_font = ResourceManager::get().get_font("fonts/determination-mono.otf", static_cast<int>(Engine::SCREEN_HEIGHT * 0.05));
 
     const std::vector<std::string> LETTER_ROWS = {"QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"};
     constexpr double KEY_SPACING_X = Engine::SCREEN_WIDTH * 0.1;
@@ -68,6 +68,12 @@ VirtualController::VirtualController() {
 
     // Backspace goes right after M, the last letter
     m_letter_keys.push_back({make_rect(key_x_center, key_y_center - KEY_SPACING_Y, KEY_WIDTH, KEY_HEIGHT), SDL_SCANCODE_BACKSPACE, "<-"});
+
+    // -- BACK BUTTON --
+    // At the top left, just below the help text
+    constexpr double BACK_WIDTH = Engine::SCREEN_WIDTH * 0.22;
+    constexpr double BACK_LEFT = Engine::SCREEN_WIDTH * 0.0125;
+    m_back_button = {make_rect(BACK_LEFT + BACK_WIDTH / 2, Engine::SCREEN_HEIGHT * 0.14, BACK_WIDTH, KEY_HEIGHT), SDL_SCANCODE_ESCAPE, "Back (Esc)"};
 }
 
 void VirtualController::update() {
@@ -108,6 +114,10 @@ void VirtualController::update() {
                     }
                 }
             }
+
+            if (m_show_back_button && SDL_PointInRect(&touch_point, &m_back_button.m_screen_area)) {
+                Input::get().set_virtual_key(m_back_button.m_scancode_target, true);
+            }
         }
     }
 }
@@ -126,13 +136,21 @@ void VirtualController::render() {
     }
 
     if (m_show_letter_keys) {
-        constexpr SDL_Color GRAY = {128, 128, 128, 255};
         for (const auto &key : m_letter_keys) {
-            double x_center = key.m_screen_area.x + key.m_screen_area.w / 2.0;
-            double y_center = key.m_screen_area.y + key.m_screen_area.h / 2.0;
-
-            Engine::get().draw_rect(x_center, y_center, key.m_screen_area.w, key.m_screen_area.h, GRAY, false);
-            Engine::get().draw_text(m_letter_font, key.m_label, x_center, y_center, GRAY, true);
+            render_text_key(key);
         }
     }
+
+    if (m_show_back_button) {
+        render_text_key(m_back_button);
+    }
+}
+
+void VirtualController::render_text_key(const TextKey &key) {
+    constexpr SDL_Color GRAY = {128, 128, 128, 255};
+    double x_center = key.m_screen_area.x + key.m_screen_area.w / 2.0;
+    double y_center = key.m_screen_area.y + key.m_screen_area.h / 2.0;
+
+    Engine::get().draw_rect(x_center, y_center, key.m_screen_area.w, key.m_screen_area.h, GRAY, false);
+    Engine::get().draw_text(m_text_key_font, key.m_label, x_center, y_center, GRAY, true);
 }

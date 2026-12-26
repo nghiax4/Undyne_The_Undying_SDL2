@@ -6,10 +6,10 @@ _Last updated: 2026-12-26_
 
 ### Current state
 
-- **Branch:** `online-multiplayer` (renamed by you from `claude-refactor-big`), eleven commits ahead of `main`: `b4107b4` adds `CLAUDE.md`, `progress.md`, and `.claude/`; `65bc60e` rewrites habit 2 and sets up the guided build; `151eae7` adds the relay (`server/relay.py`, `server/requirements.txt`) and ignores `__pycache__/`; `f302640` adds `third_party/datachannel-wasm/` and the `Makefile` lines; `6b7023f` adds the `Network` wrapper; `9ff194a` builds the desktop game with clang 22; `5c12087` adds the temporary step 4 hookup, finishing milestone 2; `262ecc7` adds the in-game lobby menu with Solo (milestone 3 step 1); `8e5133f` adds Create room (step 2); `ae96da0` adds Join room and splits the lobby into one object per screen (step 3); `4aaaee9` adds lobby errors and the back button (step 4), finishing milestone 3. All of them are on GitHub: you pushed the branch on 2026-12-26 (`main` is unchanged there, so nothing was deployed). Uncommitted: milestone 4 step 1 (`src/GameManager.*`, `src/BattleText.*`, `src/core/Network.*`, `src/WaitingRoom.cpp`) and `progress.md`; works on your iPhone, reviewed by you, ready to commit.
+- **Branch:** `online-multiplayer` (renamed by you from `claude-refactor-big`), twelve commits ahead of `main`: `b4107b4` adds `CLAUDE.md`, `progress.md`, and `.claude/`; `65bc60e` rewrites habit 2 and sets up the guided build; `151eae7` adds the relay (`server/relay.py`, `server/requirements.txt`) and ignores `__pycache__/`; `f302640` adds `third_party/datachannel-wasm/` and the `Makefile` lines; `6b7023f` adds the `Network` wrapper; `9ff194a` builds the desktop game with clang 22; `5c12087` adds the temporary step 4 hookup, finishing milestone 2; `262ecc7` adds the in-game lobby menu with Solo (milestone 3 step 1); `8e5133f` adds Create room (step 2); `ae96da0` adds Join room and splits the lobby into one object per screen (step 3); `4aaaee9` adds lobby errors and the back button (step 4), finishing milestone 3; `e48b6c6` starts attacks once both players are ready (milestone 4 step 1). All of them are on GitHub: you pushed the branch on 2026-12-26 (`main` is unchanged there, so nothing was deployed). Uncommitted: milestone 4 step 2 (`src/Utils.*`, `src/GameManager.*`, `src/WaitingRoom.cpp`, `src/MultiplayerSession.h`) and `progress.md`; works on your iPhone, reviewed by you, ready to commit.
 - **Build:** `make desktop` compiles with clang 22 (`clang++-22`, since 2026-12-24) with no warnings, and both CI scripts pass. The game runs without crashing and without `setarch -R` (20 of 20 headless runs). The lobby (milestone 3 step 1) was tested headless by Claude on desktop and by you on your iPhone.
 - **Web:** Emscripten 4.0.13 is in `~/emsdk` but not on the PATH, so run `source ~/emsdk/emsdk_env.sh` before `make web` (builds successfully; opened in Chrome on Windows on 2026-12-24 for milestone 2's test, and a 3.1.74 build also worked in headless Chromium). The deploy workflow uses 3.1.74. You report the live game works on the latest iOS, and you think the pin to 3.1.74 is what fixed it, so local and deployed builds may behave differently on iPhones.
-- **Last code work:** milestone 4 step 1 (2026-12-26): attacks start once both players have pressed Enter. **Start here next session: commit step 1 if it isn't yet, then step 2 (same random numbers), under Next steps.**
+- **Last code work:** milestone 4 step 2 (2026-12-26): both players get the same random attacks. **Start here next session: commit step 2 if it isn't yet; milestone 4 is then done, and milestone 5 (see your partner) is next.**
 
 ### Nothing running on AWS
 
@@ -83,11 +83,11 @@ Practice folders: `~/undyne_sdl2_solution` (current version) and `~/.undyne_dryr
 
 **Milestone 4 (same attacks, started together) is in progress.** You prefer plain code over clever code (2026-12-26): write out each case, even if it repeats a little, and use names that say what happens. Steps:
 
-1. **Start together: written 2026-12-26, works on your iPhone, reviewed by you.** Pressing Enter sends `ready 2` (the attack number, your idea; 0 is the first attack) to the partner and shows "* Waiting for partner..."; `GameManager` starts the attack once this player is ready and the partner's newest `ready` is for this attack or a later one. Solo starts right away, as before. The number matters because a paused phone can receive two `ready` messages at once; with just true or false, one would be lost and both players would wait forever. Also so that no message gets lost, `Network::poll_messages()` became `has_message()` and `take_message()`, and the inbox is now a `std::queue` (your idea of a deque led to it): `WaitingRoom` stops at `start` and leaves any later messages for `GameManager`. Known until milestone 6: if the partner leaves, you wait forever and have to restart (before this step you could keep playing alone). A phone paused during an attack comes back with that attack mostly or fully over, but stays in step. Checked: `make desktop` has no warnings, both CI scripts pass, and scripted headless runs under the sanitizers: solo (also holding Enter), pressing Enter many times, either player ready first, and one game paused for 5 and 9 seconds. Both games started each attack within about 15 ms of each other on one computer. `build/web/` has a 3.1.74 iPhone build pointing at `wss://undyne-relay.ngrok.app` (`make web` replaces it).
-2. **Same random numbers:** both games seed from the room code plus the attack number. Attacks 0-2 have fixed patterns, so the seed only matters from attack 3 on.
-   - **Found 2026-12-26:** the same seed gives different whole numbers on desktop and web, because `std::uniform_int_distribution` is built differently in their two standard libraries (tested with seed 42, clang 22 versus Emscripten 3.1.74). The raw `std::mt19937` numbers are the same on both, so `get_random` for `int` should compute its result from those directly. `std::uniform_real_distribution` matched in the test. The practice run missed this because it was web only.
+1. **Start together: done 2026-12-26 (`e48b6c6`), works on your iPhone.** Pressing Enter sends `ready 2` (the attack number, your idea; 0 is the first attack) to the partner and shows "* Waiting for partner..."; `GameManager` starts the attack once this player is ready and the partner's newest `ready` is for this attack or a later one. Solo starts right away, as before. The number matters because a paused phone can receive two `ready` messages at once; with just true or false, one would be lost and both players would wait forever. Also so that no message gets lost, `Network::poll_messages()` became `has_message()` and `take_message()`, and the inbox is now a `std::queue` (your idea of a deque led to it): `WaitingRoom` stops at `start` and leaves any later messages for `GameManager`. Known until milestone 6: if the partner leaves, you wait forever and have to restart (before this step you could keep playing alone). A phone paused during an attack comes back with that attack mostly or fully over, but stays in step. Checked: `make desktop` has no warnings, both CI scripts pass, and scripted headless runs under the sanitizers: solo (also holding Enter), pressing Enter many times, either player ready first, and one game paused for 5 and 9 seconds. Both games started each attack within about 15 ms of each other on one computer. `build/web/` has a 3.1.74 iPhone build pointing at `wss://undyne-relay.ngrok.app` (`make web` replaces it).
+2. **Same random numbers: written 2026-12-26, works on your iPhone, reviewed by you.** When an online attack starts, `GameManager::use_same_random_numbers_as_partner()` makes a seed from the room code (letters read as digits, A = 0 to Z = 25) and the attack number, and passes it to the new `seed_random()` in `Utils`. `MultiplayerSession::m_room_code` holds the code for both players. `Utils.cpp` now has one shared generator instead of two. Solo never seeds, so it stays random. Checked: `make desktop` has no warnings, both CI scripts pass, desktop and web (3.1.74) gave identical output for 3 seeds and 6,000 lines, and four pairs of headless games drew identical numbers in attacks 3, 4, 8, 9 and 14 to 17, while two solo games differed. Expected differences on screen: arrows that aim, and rings that close in, follow each player's own heart, and slightly different frame timing can shift arrows a little. `build/web/` has a 3.1.74 iPhone build pointing at `wss://undyne-relay.ngrok.app` (`make web` replaces it).
+   - **Found 2026-12-26:** the same seed gives different whole numbers on desktop and web, because `std::uniform_int_distribution` is built differently in their two standard libraries (tested with seed 42, clang 22 versus Emscripten 3.1.74). The raw `std::mt19937` numbers are the same on both, so `get_random` for `int` now computes its result from those directly. `std::uniform_real_distribution` matched in the test, but the standard doesn't guarantee it either, so `get_random` for `double` also computes its own result now (random number / 2^32). The practice run missed this because it was web only.
 
-**How to run the iPhone test** (five terminals, all in the repo root; don't run `make web` first, because it replaces the iPhone build):
+**How to run the iPhone test** (Claude runs these five for you in the background and reads their output, since you've done them enough times, 2026-12-26; all in the repo root; don't run `make web` first, because it replaces the iPhone build):
 
 1. `source ~/.venvs/undyne-relay/bin/activate`, then `python server/relay.py`
 2. `ngrok http 8765 --url https://undyne-relay.ngrok.app`
@@ -95,7 +95,7 @@ Practice folders: `~/undyne_sdl2_solution` (current version) and `~/.undyne_dryr
 4. `make share-web-publicly`, then open the address it prints in a new Private tab in Safari (a normal tab may reuse the old game)
 5. `./build/native/game`
 
-For milestone 4 step 1, connect the two games and check: Enter on the iPhone only shows "* Waiting for partner..."; Enter on the desktop then starts the same attack on both; the other order works too; Solo starts right away.
+For milestone 4 step 2, play an online match past the first three attacks (their arrows are fixed) and check that the fourth attack's rising arrows use the same lanes in the same order on both screens.
 
 **Sidequest: C++ callbacks and libdatachannel, done (2026-12-21 to 2026-12-22).** You asked for it before milestone 2 step 3 and wanted it to cover the library too. Desktop only, by your choice: the browser build uses the same C++ code. Lessons live in `~/learn_cpp/callbacks/` (Part A) and `~/learn_cpp/datachannel/` (Part B), one folder per lesson, which Claude creates when each lesson starts (your request). Same format as the websockets sidequest. Compile with plain `clang++ file.cpp` (clang 14; no `-pthread` needed on glibc 2.35), and `clang++ -std=c++17 file.cpp -ldatachannel` for Part B, whose headers need C++17. Retypes became optional: you did lesson 1's and skipped the rest because the code felt comfortable.
 
@@ -136,6 +136,35 @@ Other candidates, in no particular order:
 - **Stray file:** nothing in the tracked files refers to `shkw3lldn0se1.png` at the repo root.
 
 ## Session log
+
+### 2026-12-26: Step 2 reviewed
+
+- The comment in `src/Utils.cpp` now says what happened with both distributions when we tried them. Milestone 4 step 2 is ready to commit.
+
+### 2026-12-26: Tested std::uniform_real_distribution properly
+
+- At your request, Claude compared 35 million of its numbers (5 `double` and 2 `float` ranges, 5 seeds) on desktop (clang 22), Emscripten 3.1.74 and 4.0.13: all identical. So it works today, but the standard still doesn't guarantee it; `get_random` keeps its own calculation.
+
+### 2026-12-26: Reworded the random number comment
+
+- You wanted the comment in `src/Utils.cpp` to say what actually happened: `std::uniform_int_distribution` gave different numbers on desktop and web. Comment only; step 2 is ready to commit once you're happy with it.
+
+### 2026-12-26: Reviewed the random numbers
+
+- You understood the step 2 code and questioned our own random calculation. For whole numbers, `%` is uneven by at most about 1 in 12 million, too little to matter; a comment now says so. You also asked whether `std::mt19937` itself matches on desktop and web: yes, the C++ standard defines it exactly (its 10,000th number was 4123659995 on both), and 5 million numbers matched. That showed one leftover, `std::uniform_real_distribution`, which isn't guaranteed, so Claude replaced it and added the comment you asked for about the standard. Retested with the same paired games.
+
+### 2026-12-26: Same random attacks on your iPhone
+
+- Desktop and iPhone, room `GQYP`: the fourth attack matched on both screens. In the fifth, the arrows seemed to appear in the same places. You moved one heart by accident, but that only changes where the arrows aim, not where they appear, and Claude's paired test had already matched every number in that attack.
+- You asked Claude to run the five test programs from now on; it did, and stopped them afterwards. Your review of step 2 is next.
+
+### 2026-12-26: Wrote "same random numbers" (milestone 4 step 2)
+
+- Claude wrote and tested step 2; details are in the Handoff. Waiting for your iPhone test and review.
+
+### 2026-12-26: Milestone 4 step 1 committed
+
+- You committed "start together" (`e48b6c6`). Next is step 2, the same random numbers on both devices.
 
 ### 2026-12-26: "Start together" reviewed
 

@@ -79,19 +79,29 @@ double distance(double x1, double y1, double x2, double y2) {
     return sqrt(dx * dx + dy * dy);
 }
 
+// Every random number in the game comes from here. It starts from an unpredictable seed,
+// until seed_random() is called.
+//
+// Two players online need the same numbers from the same seed, on desktop and on the web.
+// The C++ standard says exactly how std::mt19937 must calculate its numbers, so they are the
+// same everywhere. When we tried the others, std::uniform_int_distribution gave different
+// numbers on desktop and on the web. std::uniform_real_distribution gave the same ones, but
+// the standard doesn't guarantee it. So get_random() uses neither.
+static std::mt19937 random_generator(std::random_device{}());
+
+void seed_random(Uint32 seed) {
+    random_generator.seed(seed);
+}
+
 int get_random(int low, int high) {
-    static std::random_device rd;
-    static std::mt19937 gen(rd());
-    std::uniform_int_distribution<int> dis(low, high);
-    int result = dis(gen);
-    // printf("[DEBUG] get_random(%d, %d) returned %d\n", low, high, result);
-    return result;
+    Uint32 how_many_choices = static_cast<Uint32>(high - low + 1);
+    Uint32 random_number = static_cast<Uint32>(random_generator());
+    // % makes some numbers very slightly more likely, but far too little to notice
+    return low + static_cast<int>(random_number % how_many_choices);
 }
 
 double get_random(double low, double high) {
-    static std::random_device rd;  // seed source (non-deterministic)
-    static std::mt19937 gen(rd()); // Mersenne Twister engine
-
-    std::uniform_real_distribution<double> dist(low, high);
-    return dist(gen);
+    Uint32 random_number = static_cast<Uint32>(random_generator());
+    // Dividing by 2^32 gives a number from 0 up to (but not including) 1
+    return low + (high - low) * (random_number / 4294967296.0);
 }

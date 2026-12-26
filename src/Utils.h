@@ -18,6 +18,10 @@ void play_sound_effect(std::string path);
 
 double distance(double x1, double y1, double x2, double y2);
 
+// After this, get_random() gives the same numbers in every game that used the same seed
+void seed_random(Uint32 seed);
+
+// Both low and high can come up
 int get_random(int low, int high);
 
 double get_random(double low, double high);

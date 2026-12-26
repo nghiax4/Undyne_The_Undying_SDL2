@@ -26,6 +26,7 @@ struct GameManager : public GameObject {
     void send_ready_to_partner();
     void read_partner_messages();
     void start_attack();
+    void use_same_random_numbers_as_partner();
     void play_attack(int attack_idx);
     Attack_Manager_Base_Class *find_attack_manager();
 };

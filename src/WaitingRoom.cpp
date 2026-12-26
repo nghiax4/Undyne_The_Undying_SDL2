@@ -42,7 +42,8 @@ void WaitingRoom::update() {
         return; // Only going back is left to do
     }
 
-    Network &network = static_cast<MultiplayerSession *>(Scene::get().find_object_by_name("MultiplayerSession"))->m_network;
+    MultiplayerSession *session = static_cast<MultiplayerSession *>(Scene::get().find_object_by_name("MultiplayerSession"));
+    Network &network = session->m_network;
 
     if (!m_request_sent && network.is_open()) {
         network.send(m_room_request);
@@ -55,6 +56,13 @@ void WaitingRoom::update() {
     while (network.has_message()) {
         std::string message = network.take_message();
         if (message == "start") {
+            if (m_room_request == "create") {
+                session->m_room_code = m_room_code; // The relay sent it to us
+            } else {
+                const std::string JOIN_PREFIX = "join ";
+                session->m_room_code = m_room_request.substr(JOIN_PREFIX.size()); // The player typed it
+            }
+
             show_back_button(false);
             m_to_be_removed = true;
             // Stop reading here: the next messages are for GameManager

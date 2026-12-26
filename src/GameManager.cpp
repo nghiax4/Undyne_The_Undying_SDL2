@@ -91,7 +91,29 @@ void GameManager::read_partner_messages() {
 void GameManager::start_attack() {
     m_i_am_ready = false;
     m_current_turn = Turn::EnemyTurn;
+
+    if (is_playing_online()) {
+        use_same_random_numbers_as_partner();
+    }
+
     play_attack(m_current_attack_idx);
+}
+
+void GameManager::use_same_random_numbers_as_partner() {
+    std::string room_code = static_cast<MultiplayerSession *>(Scene::get().find_object_by_name("MultiplayerSession"))->m_room_code;
+
+    // Both games know the room code and the attack number, so both get the same seed.
+    // Turn the code into a number by reading its letters as digits: A is 0, B is 1, ... Z is 25
+    Uint32 seed = 0;
+    for (char letter : room_code) {
+        seed = seed * 26 + static_cast<Uint32>(letter - 'A');
+    }
+
+    // The attack number makes each attack different, and lets the two games line up again
+    // at every attack, even if one of them used more random numbers in the last one
+    seed = seed * 1000 + static_cast<Uint32>(m_current_attack_idx);
+
+    seed_random(seed);
 }
 
 void GameManager::play_attack(int attack_idx) {

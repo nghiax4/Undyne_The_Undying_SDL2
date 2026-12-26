@@ -10,6 +10,7 @@
 #include "PartnerShield.h"
 #include "Player.h"
 #include "SelectedMenuButtonContainer.h"
+#include "SoulColors.h"
 #include "Turn.h"
 #include "Undyne.h"
 #include "Utils.h"
@@ -81,12 +82,21 @@ void spawn_battle_objects() {
     Scene::get().spawn(std::make_unique<Undyne>(Engine::SCREEN_WIDTH * 0.57, Engine::SCREEN_HEIGHT / 4, Engine::SCREEN_HEIGHT * 0.48));
     Scene::get().spawn(std::make_unique<SelectedMenuButtonContainer>());
     Scene::get().spawn(std::make_unique<GameManager>());
-    Scene::get().spawn(std::make_unique<HealthPointText>(Engine::SCREEN_WIDTH / 2, (battle_box_transform->m_y_center + battle_box_transform->m_height / 2 + first_btn_y_center - first_btn_height / 2) / 2));
     Scene::get().spawn(std::make_unique<BattleText>());
+
+    // Halfway between the battle box and the buttons
+    const double hp_y_center = (battle_box_transform->m_y_center + battle_box_transform->m_height / 2 + first_btn_y_center - first_btn_height / 2) / 2;
 
     if (Scene::get().object_exists("MultiplayerSession")) {
         Scene::get().spawn(std::make_unique<PartnerHeart>());
         Scene::get().spawn(std::make_unique<PartnerShield>());
+
+        // Each player sees their own HP on the left
+        Scene::get().spawn(std::make_unique<HealthPointText>("HealthPointText", Engine::SCREEN_WIDTH * 0.35, hp_y_center, get_my_soul_color()));
+        Scene::get().spawn(std::make_unique<HealthPointText>("PartnerHealthPointText", Engine::SCREEN_WIDTH * 0.65, hp_y_center, get_partner_soul_color()));
+    } else {
+        constexpr SDL_Color WHITE = {255, 255, 255, 0};
+        Scene::get().spawn(std::make_unique<HealthPointText>("HealthPointText", Engine::SCREEN_WIDTH / 2, hp_y_center, WHITE));
     }
 }
 

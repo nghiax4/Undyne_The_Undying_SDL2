@@ -4,6 +4,7 @@
 #include "BattleText.h"
 #include "CreateAttackFromAttackId.h"
 #include "GameplayTypes.h"
+#include "HealthPointText.h"
 #include "MultiplayerSession.h"
 #include "PartnerHeart.h"
 #include "PartnerShield.h"
@@ -25,6 +26,7 @@ GameManager::GameManager() {
 void GameManager::update() {
     if (is_playing_online()) {
         read_partner_messages();
+        send_hp_to_partner();
 
         // This heart exists only during red attacks
         if (Scene::get().object_exists("Player_EnemyTurn")) {
@@ -118,6 +120,20 @@ void GameManager::send_shield_to_partner() {
     }
 }
 
+void GameManager::send_hp_to_partner() {
+    HealthPointText *my_hp = static_cast<HealthPointText *>(Scene::get().find_object_by_name("HealthPointText"));
+
+    // "hp 37" means this player has 37 HP left. HP carries over between attacks, so unlike the
+    // other messages, it doesn't need the attack number
+    std::string message = "hp " + std::to_string(my_hp->m_hp);
+
+    // Only send it if something changed
+    if (message != m_last_hp_message) {
+        static_cast<MultiplayerSession *>(Scene::get().find_object_by_name("MultiplayerSession"))->m_network.send(message);
+        m_last_hp_message = message;
+    }
+}
+
 void GameManager::read_partner_messages() {
     Network &network = static_cast<MultiplayerSession *>(Scene::get().find_object_by_name("MultiplayerSession"))->m_network;
 
@@ -146,6 +162,13 @@ void GameManager::read_partner_messages() {
             PartnerShield *partner_shield = static_cast<PartnerShield *>(Scene::get().find_object_by_name("PartnerShield"));
             partner_shield->m_last_shield_message_attack_idx = attack_idx;
             partner_shield->m_angle = angle;
+        }
+
+        // See send_hp_to_partner()
+        int hp;
+        if (std::sscanf(message.c_str(), "hp %d", &hp) == 1) {
+            HealthPointText *partner_hp = static_cast<HealthPointText *>(Scene::get().find_object_by_name("PartnerHealthPointText"));
+            partner_hp->m_hp = hp;
         }
     }
 }

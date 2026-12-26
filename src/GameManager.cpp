@@ -4,6 +4,7 @@
 #include "BattleText.h"
 #include "CreateAttackFromAttackId.h"
 #include "GameplayTypes.h"
+#include "MultiplayerSession.h"
 #include "Player_EnemyTurn_Green.h"
 #include "Shield.h"
 #include "Turn.h"
@@ -11,12 +12,17 @@
 #include "core/Engine.h"
 #include "core/Input.h"
 #include "core/Scene.h"
+#include <string>
 
 GameManager::GameManager() {
     m_obj_name = "GameManager";
 }
 
 void GameManager::update() {
+    if (is_playing_online()) {
+        read_partner_messages();
+    }
+
     if (m_current_turn == Turn::EnemyTurn) {
         Attack_Manager_Base_Class *attack_manager = find_attack_manager();
         if (attack_manager->m_time_elapsed_since_creation <= attack_manager->m_milliseconds_length)
@@ -39,13 +45,54 @@ void GameManager::update() {
         }
     }
 
-    if (m_current_turn == Turn::PlayerTurn && Input::get().is_key_pressed(SDL_SCANCODE_RETURN)) {
-        m_current_turn = Turn::EnemyTurn;
-        play_attack(m_current_attack_idx);
+    if (Input::get().is_key_pressed(SDL_SCANCODE_RETURN) && !m_i_am_ready) {
+        m_i_am_ready = true;
+
+        if (is_playing_online()) {
+            send_ready_to_partner();
+            static_cast<BattleText *>(Scene::get().find_object_by_name("BattleText"))->show_new_text("* Waiting for partner...");
+        }
+    }
+
+    if (is_playing_online()) {
+        if (m_i_am_ready && m_partner_ready_for_attack_idx >= m_current_attack_idx) {
+            start_attack();
+        }
+    } else {
+        if (m_i_am_ready) {
+            start_attack();
+        }
     }
 }
 
 void GameManager::render() {}
+
+bool GameManager::is_playing_online() {
+    return Scene::get().object_exists("MultiplayerSession");
+}
+
+void GameManager::send_ready_to_partner() {
+    static_cast<MultiplayerSession *>(Scene::get().find_object_by_name("MultiplayerSession"))->m_network.send("ready " + std::to_string(m_current_attack_idx));
+}
+
+void GameManager::read_partner_messages() {
+    Network &network = static_cast<MultiplayerSession *>(Scene::get().find_object_by_name("MultiplayerSession"))->m_network;
+
+    // "ready 2" means the partner is ready for attack 2
+    const std::string READY_PREFIX = "ready ";
+    while (network.has_message()) {
+        std::string message = network.take_message();
+        if (message.find(READY_PREFIX) == 0) {
+            m_partner_ready_for_attack_idx = std::stoi(message.substr(READY_PREFIX.size()));
+        }
+    }
+}
+
+void GameManager::start_attack() {
+    m_i_am_ready = false;
+    m_current_turn = Turn::EnemyTurn;
+    play_attack(m_current_attack_idx);
+}
 
 void GameManager::play_attack(int attack_idx) {
     Attack_Manager_Base_Class *attack = create_attack(attack_idx);

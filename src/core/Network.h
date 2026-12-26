@@ -1,14 +1,13 @@
 #pragma once
 #include <mutex>
+#include <queue>
 #include <rtc/rtc.hpp>
 #include <string>
-#include <vector>
 
 // A WebSocket connection to the multiplayer relay (server/relay.py).
 // The same code builds on desktop (libdatachannel) and on the web (datachannel-wasm).
 //
-// On desktop, messages arrive on the library's own thread, so they wait in an inbox
-// until the frame loop collects them with poll_messages().
+// Received messages wait in an inbox until the game takes them out with take_message().
 class Network {
   public:
     // Starts connecting and returns at once; is_open() becomes true once connected.
@@ -23,12 +22,16 @@ class Network {
     // Returns false if the message couldn't be sent, e.g. when not connected.
     bool send(const std::string &text);
 
-    // Returns every message received since the last call, oldest first.
-    std::vector<std::string> poll_messages();
+    // True if a received message is waiting to be taken.
+    bool has_message();
+
+    // Removes the oldest waiting message and returns it. Check has_message() first.
+    std::string take_message();
 
   private:
+    // Needed because on desktop, the library adds messages from another thread
     std::mutex m_inbox_mutex;
-    std::vector<std::string> m_inbox;
+    std::queue<std::string> m_inbox;
 
     // Declared last so it's destroyed first: destroying it stops its callbacks,
     // which use the inbox above.

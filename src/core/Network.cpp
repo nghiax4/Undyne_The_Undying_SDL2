@@ -1,4 +1,5 @@
 #include "Network.h"
+#include <cassert>
 #include <exception>
 
 void Network::connect(const std::string &url) {
@@ -9,7 +10,7 @@ void Network::connect(const std::string &url) {
         [this](std::string text) {
             // Runs on the library's thread on desktop
             std::lock_guard<std::mutex> lock(m_inbox_mutex);
-            m_inbox.push_back(text);
+            m_inbox.push(text);
         });
     m_websocket.open(url);
 }
@@ -31,9 +32,15 @@ bool Network::send(const std::string &text) {
     }
 }
 
-std::vector<std::string> Network::poll_messages() {
+bool Network::has_message() {
     std::lock_guard<std::mutex> lock(m_inbox_mutex);
-    std::vector<std::string> messages = m_inbox;
-    m_inbox.clear();
-    return messages;
+    return !m_inbox.empty();
+}
+
+std::string Network::take_message() {
+    std::lock_guard<std::mutex> lock(m_inbox_mutex);
+    assert(!m_inbox.empty());
+    std::string message = m_inbox.front();
+    m_inbox.pop();
+    return message;
 }

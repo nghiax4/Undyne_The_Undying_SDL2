@@ -52,10 +52,12 @@ void WaitingRoom::update() {
     // The relay answers "create" with "room ABCD", and sends both players "start"
     // once the partner joins. If joining fails, it sends the reason (see server/relay.py)
     const std::string ROOM_PREFIX = "room ";
-    for (const std::string &message : network.poll_messages()) {
+    while (network.has_message()) {
+        std::string message = network.take_message();
         if (message == "start") {
             show_back_button(false);
             m_to_be_removed = true;
+            // Stop reading here: the next messages are for GameManager
             return;
         } else if (message == "no such room") {
             m_error = "No such room";

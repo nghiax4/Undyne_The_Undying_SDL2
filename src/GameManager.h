@@ -10,10 +10,22 @@ struct GameManager : public GameObject {
     Turn m_current_turn = Turn::PlayerTurn;
     int m_current_attack_idx = 0;
 
+    // True from when this player presses Enter until the attack starts
+    bool m_i_am_ready = false;
+
+    // The newest attack the partner said they're ready for, or -1 if none yet.
+    // It can be ahead of m_current_attack_idx if this game was paused, e.g. on a phone that
+    // switched to another app.
+    int m_partner_ready_for_attack_idx = -1;
+
     void update() override;
     void render() override;
 
   private:
+    bool is_playing_online();
+    void send_ready_to_partner();
+    void read_partner_messages();
+    void start_attack();
     void play_attack(int attack_idx);
     Attack_Manager_Base_Class *find_attack_manager();
 };

@@ -16,6 +16,11 @@ BattleText::BattleText() {
     // printf("[DEBUG] BattleText created\n");
 }
 
+void BattleText::show_new_text(const std::string &text) {
+    m_full_text = text;
+    m_time_elapsed_since_spawn = 0;
+}
+
 void BattleText::update() {
     m_time_elapsed_since_spawn += Engine::get().get_delta_time();
 
@@ -29,7 +34,7 @@ void BattleText::render() {
     // Calculate how many characters to show
     // Ratio: (current_time / total_time) * total_chars
     double progress = std::min(1.0, m_time_elapsed_since_spawn / TOTAL_DURATION_MS);
-    size_t char_count = static_cast<size_t>(progress * m_full_text.length());
+    size_t char_count = static_cast<size_t>(progress * static_cast<double>(m_full_text.length()));
 
     std::string current_text(m_full_text.substr(0, char_count));
 

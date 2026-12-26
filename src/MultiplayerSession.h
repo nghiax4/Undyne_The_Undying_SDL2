@@ -7,7 +7,10 @@
 // outlives the lobby, because closing the connection ends the match.
 struct MultiplayerSession : public GameObject {
     Network m_network;
-    std::string m_room_code; // Set once both players are in
+
+    // Set once both players are in
+    std::string m_room_code;
+    bool m_i_created_the_room = false;
 
     MultiplayerSession() {
         m_obj_name = "MultiplayerSession";

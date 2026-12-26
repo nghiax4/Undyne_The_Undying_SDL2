@@ -57,8 +57,10 @@ void WaitingRoom::update() {
         std::string message = network.take_message();
         if (message == "start") {
             if (m_room_request == "create") {
+                session->m_i_created_the_room = true;
                 session->m_room_code = m_room_code; // The relay sent it to us
             } else {
+                session->m_i_created_the_room = false;
                 const std::string JOIN_PREFIX = "join ";
                 session->m_room_code = m_room_request.substr(JOIN_PREFIX.size()); // The player typed it
             }

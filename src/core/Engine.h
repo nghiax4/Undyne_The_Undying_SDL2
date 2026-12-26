@@ -20,7 +20,11 @@ class Engine {
     void clear_screen();
     void present_screen();
 
-    void draw_texture(const SmartTexture &tex, double x_center, double y_center, double width, double height, double angle_deg = 0, Uint8 alpha = 255);
+    // When drawing, SDL multiplies each pixel's color by tint (255 counts as 1). It doesn't replace
+    // the color: a red tint turns a green picture black, not red. A white picture comes out as
+    // exactly the tint, which is why the hearts use soul_white.png. A white tint changes nothing.
+    // Only tint's r, g and b are used; for transparency, use alpha.
+    void draw_texture(const SmartTexture &tex, double x_center, double y_center, double width, double height, double angle_deg = 0, Uint8 alpha = 255, SDL_Color tint = {255, 255, 255, 255});
     void draw_rect(double x_center, double y_center, double width, double height, SDL_Color color, bool filled);
     void draw_text(const SmartFont &font, const std::string &text, double x, double y, SDL_Color color, bool center, Uint8 alpha = 255);
 

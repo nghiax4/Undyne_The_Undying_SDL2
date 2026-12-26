@@ -8,6 +8,7 @@
 
 struct Player : public GameObject {
     SmartTexture m_player_texture;
+    SDL_Color m_color;
 
     Player(double x_center, double y_center);
 

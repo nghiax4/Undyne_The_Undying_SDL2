@@ -7,6 +7,7 @@ struct Player_EnemyTurn : public GameObject {
     const double m_v_x, m_v_y;
 
     SmartTexture m_texture;
+    SDL_Color m_color;
     Uint32 m_time_elapsed_since_invisibility_frame = 0;
     bool m_enable_invisbility_frame = 0;
 

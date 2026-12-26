@@ -2,6 +2,7 @@
 #include "BattleBox.h"
 #include "HealthPointText.h"
 #include "Ring_Spear.h"
+#include "SoulColors.h"
 #include "Spinning_Arrow.h"
 #include "Utils.h"
 #include "White_Arrow_Medium_Box_Attack.h"
@@ -45,7 +46,8 @@ void apply_collision_logic_for_type(Player_EnemyTurn *player) {
 }
 
 Player_EnemyTurn::Player_EnemyTurn(double x_center, double y_center) : m_v_x(Engine::SCREEN_WIDTH * 0.0003), m_v_y(Engine::SCREEN_WIDTH * 0.0003) {
-    m_texture = ResourceManager::get().get_texture("sprites/soul.png");
+    m_texture = ResourceManager::get().get_texture("sprites/soul_white.png");
+    m_color = get_my_soul_color();
     m_obj_name = "Player_EnemyTurn";
     m_z_index = 3;
 
@@ -108,5 +110,5 @@ void Player_EnemyTurn::update() {
 
 void Player_EnemyTurn::render() {
     Transform *transform = get_component<Transform>();
-    Engine::get().draw_texture(m_texture, transform->m_x_center, transform->m_y_center, transform->m_width, transform->m_height, 0, m_render_texture_transparent ? 128 : 255);
+    Engine::get().draw_texture(m_texture, transform->m_x_center, transform->m_y_center, transform->m_width, transform->m_height, 0, m_render_texture_transparent ? 128 : 255, m_color);
 }

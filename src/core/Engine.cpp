@@ -59,7 +59,7 @@ Uint32 Engine::get_delta_time() const {
     return m_delta_time;
 }
 
-void Engine::draw_texture(const SmartTexture &tex, double x_center, double y_center, double width, double height, double angle_deg, Uint8 alpha) {
+void Engine::draw_texture(const SmartTexture &tex, double x_center, double y_center, double width, double height, double angle_deg, Uint8 alpha, SDL_Color tint) {
     assert(tex.get() != nullptr);
     assert(width > 0 && height > 0);
 
@@ -67,6 +67,7 @@ void Engine::draw_texture(const SmartTexture &tex, double x_center, double y_cen
 
     SDL_SetTextureBlendMode(tex.get(), SDL_BLENDMODE_BLEND);
     SDL_SetTextureAlphaMod(tex.get(), alpha);
+    SDL_SetTextureColorMod(tex.get(), tint.r, tint.g, tint.b);
     SDL_RenderCopyEx(m_renderer, tex.get(), nullptr, &destination_rect, angle_deg, nullptr, SDL_FLIP_NONE);
 }
 

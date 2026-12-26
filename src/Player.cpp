@@ -1,6 +1,7 @@
 #include "Player.h"
 #include "MenuButton.h"
 #include "SelectedMenuButtonContainer.h"
+#include "SoulColors.h"
 #include "Utils.h"
 #include "core/Engine.h"
 #include "core/ResourceManager.h"
@@ -9,7 +10,8 @@
 #include <vector>
 
 Player::Player(double x_center, double y_center) {
-    m_player_texture = ResourceManager::get().get_texture("sprites/soul.png");
+    m_player_texture = ResourceManager::get().get_texture("sprites/soul_white.png");
+    m_color = get_my_soul_color();
     m_obj_name = "Player";
     m_z_index = 3;
 
@@ -32,5 +34,5 @@ void Player::update() {
 
 void Player::render() {
     Transform *transform = get_component<Transform>();
-    Engine::get().draw_texture(m_player_texture, transform->m_x_center, transform->m_y_center, transform->m_width, transform->m_height);
+    Engine::get().draw_texture(m_player_texture, transform->m_x_center, transform->m_y_center, transform->m_width, transform->m_height, 0, 255, m_color);
 }

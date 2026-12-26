@@ -5,6 +5,7 @@
 #include "CreateAttackFromAttackId.h"
 #include "GameplayTypes.h"
 #include "MultiplayerSession.h"
+#include "PartnerHeart.h"
 #include "Player_EnemyTurn_Green.h"
 #include "Shield.h"
 #include "Turn.h"
@@ -12,6 +13,7 @@
 #include "core/Engine.h"
 #include "core/Input.h"
 #include "core/Scene.h"
+#include <cstdio>
 #include <string>
 
 GameManager::GameManager() {
@@ -21,6 +23,11 @@ GameManager::GameManager() {
 void GameManager::update() {
     if (is_playing_online()) {
         read_partner_messages();
+
+        // This heart exists only during red attacks
+        if (Scene::get().object_exists("Player_EnemyTurn")) {
+            send_heart_to_partner();
+        }
     }
 
     if (m_current_turn == Turn::EnemyTurn) {
@@ -75,6 +82,21 @@ void GameManager::send_ready_to_partner() {
     static_cast<MultiplayerSession *>(Scene::get().find_object_by_name("MultiplayerSession"))->m_network.send("ready " + std::to_string(m_current_attack_idx));
 }
 
+void GameManager::send_heart_to_partner() {
+    Transform *heart_transform = Scene::get().find_object_by_name("Player_EnemyTurn")->get_component<Transform>();
+    int x = static_cast<int>(heart_transform->m_x_center);
+    int y = static_cast<int>(heart_transform->m_y_center);
+
+    // "heart 3 412 380" means this player's heart is at x = 412, y = 380 in attack 3
+    std::string message = "heart " + std::to_string(m_current_attack_idx) + " " + std::to_string(x) + " " + std::to_string(y);
+
+    // Only send it if something changed
+    if (message != m_last_heart_message) {
+        static_cast<MultiplayerSession *>(Scene::get().find_object_by_name("MultiplayerSession"))->m_network.send(message);
+        m_last_heart_message = message;
+    }
+}
+
 void GameManager::read_partner_messages() {
     Network &network = static_cast<MultiplayerSession *>(Scene::get().find_object_by_name("MultiplayerSession"))->m_network;
 
@@ -84,6 +106,17 @@ void GameManager::read_partner_messages() {
         std::string message = network.take_message();
         if (message.find(READY_PREFIX) == 0) {
             m_partner_ready_for_attack_idx = std::stoi(message.substr(READY_PREFIX.size()));
+        }
+
+        // See send_heart_to_partner(). If several are waiting, the newest one wins.
+        int attack_idx, x, y;
+        if (std::sscanf(message.c_str(), "heart %d %d %d", &attack_idx, &x, &y) == 3) {
+            PartnerHeart *partner_heart = static_cast<PartnerHeart *>(Scene::get().find_object_by_name("PartnerHeart"));
+            partner_heart->m_last_heart_message_attack_idx = attack_idx;
+
+            Transform *partner_transform = partner_heart->get_component<Transform>();
+            partner_transform->m_x_center = x;
+            partner_transform->m_y_center = y;
         }
     }
 }

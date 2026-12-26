@@ -6,6 +6,7 @@
 #include "HelpText.h"
 #include "Lobby.h"
 #include "MenuButton.h"
+#include "PartnerHeart.h"
 #include "Player.h"
 #include "SelectedMenuButtonContainer.h"
 #include "Turn.h"
@@ -81,6 +82,10 @@ void spawn_battle_objects() {
     Scene::get().spawn(std::make_unique<GameManager>());
     Scene::get().spawn(std::make_unique<HealthPointText>(Engine::SCREEN_WIDTH / 2, (battle_box_transform->m_y_center + battle_box_transform->m_height / 2 + first_btn_y_center - first_btn_height / 2) / 2));
     Scene::get().spawn(std::make_unique<BattleText>());
+
+    if (Scene::get().object_exists("MultiplayerSession")) {
+        Scene::get().spawn(std::make_unique<PartnerHeart>());
+    }
 }
 
 int main(int, char *[]) {

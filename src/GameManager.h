@@ -2,6 +2,7 @@
 #include "Attack_Manager_Base_Class.h"
 #include "GameObject.h"
 #include "Turn.h"
+#include <string>
 
 struct GameManager : public GameObject {
   public:
@@ -18,12 +19,16 @@ struct GameManager : public GameObject {
     // switched to another app.
     int m_partner_ready_for_attack_idx = -1;
 
+    // The last "heart ..." message sent to the partner, to avoid sending the same one again
+    std::string m_last_heart_message;
+
     void update() override;
     void render() override;
 
   private:
     bool is_playing_online();
     void send_ready_to_partner();
+    void send_heart_to_partner();
     void read_partner_messages();
     void start_attack();
     void use_same_random_numbers_as_partner();

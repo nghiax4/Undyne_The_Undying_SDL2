@@ -17,3 +17,12 @@ SDL_Color get_my_soul_color() {
         return YELLOW;
     }
 }
+
+SDL_Color get_partner_soul_color() {
+    MultiplayerSession *session = static_cast<MultiplayerSession *>(Scene::get().find_object_by_name("MultiplayerSession"));
+    if (session->m_i_created_the_room) {
+        return YELLOW;
+    } else {
+        return RED;
+    }
+}

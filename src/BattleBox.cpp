@@ -5,7 +5,7 @@
 
 BattleBox::BattleBox(int x_center, int y_center, int width, int height) {
     m_obj_name = "BattleBox";
-    m_z_index = 2;
+    m_z_index = 1; // Behind both hearts
 
     add_component<Transform>(x_center, y_center, width, height);
 }

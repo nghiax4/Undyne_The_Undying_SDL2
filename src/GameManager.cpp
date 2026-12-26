@@ -6,6 +6,7 @@
 #include "GameplayTypes.h"
 #include "MultiplayerSession.h"
 #include "PartnerHeart.h"
+#include "PartnerShield.h"
 #include "Player_EnemyTurn_Green.h"
 #include "Shield.h"
 #include "Turn.h"
@@ -13,6 +14,7 @@
 #include "core/Engine.h"
 #include "core/Input.h"
 #include "core/Scene.h"
+#include <cmath>
 #include <cstdio>
 #include <string>
 
@@ -27,6 +29,11 @@ void GameManager::update() {
         // This heart exists only during red attacks
         if (Scene::get().object_exists("Player_EnemyTurn")) {
             send_heart_to_partner();
+        }
+
+        // The shield exists only during green attacks
+        if (Scene::get().object_exists("Shield")) {
+            send_shield_to_partner();
         }
     }
 
@@ -97,6 +104,20 @@ void GameManager::send_heart_to_partner() {
     }
 }
 
+void GameManager::send_shield_to_partner() {
+    Shield *shield = static_cast<Shield *>(Scene::get().find_object_by_name("Shield"));
+    int angle = static_cast<int>(std::round(shield->m_cur_angle));
+
+    // "shield 5 270" means this player's shield is at 270 degrees (up) in attack 5
+    std::string message = "shield " + std::to_string(m_current_attack_idx) + " " + std::to_string(angle);
+
+    // Only send it if something changed
+    if (message != m_last_shield_message) {
+        static_cast<MultiplayerSession *>(Scene::get().find_object_by_name("MultiplayerSession"))->m_network.send(message);
+        m_last_shield_message = message;
+    }
+}
+
 void GameManager::read_partner_messages() {
     Network &network = static_cast<MultiplayerSession *>(Scene::get().find_object_by_name("MultiplayerSession"))->m_network;
 
@@ -117,6 +138,14 @@ void GameManager::read_partner_messages() {
             Transform *partner_transform = partner_heart->get_component<Transform>();
             partner_transform->m_x_center = x;
             partner_transform->m_y_center = y;
+        }
+
+        // See send_shield_to_partner()
+        int angle;
+        if (std::sscanf(message.c_str(), "shield %d %d", &attack_idx, &angle) == 2) {
+            PartnerShield *partner_shield = static_cast<PartnerShield *>(Scene::get().find_object_by_name("PartnerShield"));
+            partner_shield->m_last_shield_message_attack_idx = attack_idx;
+            partner_shield->m_angle = angle;
         }
     }
 }

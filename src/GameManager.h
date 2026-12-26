@@ -22,6 +22,9 @@ struct GameManager : public GameObject {
     // The last "heart ..." message sent to the partner, to avoid sending the same one again
     std::string m_last_heart_message;
 
+    // The same for "shield ..." messages
+    std::string m_last_shield_message;
+
     void update() override;
     void render() override;
 
@@ -29,6 +32,7 @@ struct GameManager : public GameObject {
     bool is_playing_online();
     void send_ready_to_partner();
     void send_heart_to_partner();
+    void send_shield_to_partner();
     void read_partner_messages();
     void start_attack();
     void use_same_random_numbers_as_partner();

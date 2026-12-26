@@ -7,6 +7,7 @@
 #include "Lobby.h"
 #include "MenuButton.h"
 #include "PartnerHeart.h"
+#include "PartnerShield.h"
 #include "Player.h"
 #include "SelectedMenuButtonContainer.h"
 #include "Turn.h"
@@ -85,6 +86,7 @@ void spawn_battle_objects() {
 
     if (Scene::get().object_exists("MultiplayerSession")) {
         Scene::get().spawn(std::make_unique<PartnerHeart>());
+        Scene::get().spawn(std::make_unique<PartnerShield>());
     }
 }
 

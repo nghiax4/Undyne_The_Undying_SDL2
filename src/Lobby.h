@@ -11,6 +11,7 @@
 //   Create room: Lobby -> WaitingRoom -> battle
 //   Join room:   Lobby -> CodeEntry -> WaitingRoom -> battle
 // The back button (Esc) on CodeEntry and WaitingRoom goes back to Lobby.
+// When an online match ends: battle -> MatchEnded -> Lobby
 struct Lobby : public GameObject {
     SmartFont m_font;
     SmartTexture m_heart_texture;

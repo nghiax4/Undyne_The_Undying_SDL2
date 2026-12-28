@@ -19,6 +19,9 @@ struct GameManager : public GameObject {
     // switched to another app.
     int m_partner_ready_for_attack_idx = -1;
 
+    // Set once the relay says "partner left"
+    bool m_partner_left = false;
+
     // The last "heart ..." message sent to the partner, to avoid sending the same one again
     std::string m_last_heart_message;
 

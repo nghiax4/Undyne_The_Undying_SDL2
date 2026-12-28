@@ -5,6 +5,7 @@
 #include "CreateAttackFromAttackId.h"
 #include "GameplayTypes.h"
 #include "HealthPointText.h"
+#include "MatchEnded.h"
 #include "MultiplayerSession.h"
 #include "PartnerHeart.h"
 #include "PartnerShield.h"
@@ -25,7 +26,22 @@ GameManager::GameManager() {
 
 void GameManager::update() {
     if (is_playing_online()) {
+        // Checked before reading the messages: if the connection has closed, every message has
+        // arrived by now, so a "partner left" can't be missed
+        bool connection_closed = static_cast<MultiplayerSession *>(Scene::get().find_object_by_name("MultiplayerSession"))->m_network.is_closed();
+
         read_partner_messages();
+
+        // Either way the match is over. main.cpp removes the battle at the start of the next frame
+        if (m_partner_left) {
+            Scene::get().spawn(std::make_unique<MatchEnded>("Your partner left"));
+            return;
+        }
+        if (connection_closed) {
+            Scene::get().spawn(std::make_unique<MatchEnded>("Connection lost"));
+            return;
+        }
+
         send_hp_to_partner();
 
         // This heart exists only during red attacks
@@ -143,6 +159,11 @@ void GameManager::read_partner_messages() {
         std::string message = network.take_message();
         if (message.find(READY_PREFIX) == 0) {
             m_partner_ready_for_attack_idx = std::stoi(message.substr(READY_PREFIX.size()));
+        }
+
+        // This one comes from the relay, not from the partner's game (see server/relay.py)
+        if (message == "partner left") {
+            m_partner_left = true;
         }
 
         // See send_heart_to_partner(). If several are waiting, the newest one wins.

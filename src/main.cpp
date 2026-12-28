@@ -100,6 +100,17 @@ void spawn_battle_objects() {
     }
 }
 
+// Removes everything except what stays on screen after a match ends
+void remove_battle_objects() {
+    for (auto &obj : Scene::get().get_objects()) {
+        if (obj->m_obj_name == "MatchEnded" || obj->m_obj_name == "HelpText" || obj->m_obj_name == "VirtualController") {
+            continue;
+        }
+        obj->m_to_be_removed = true;
+    }
+    Scene::get().cleanup_marked_objects();
+}
+
 int main(int, char *[]) {
     Engine::get().init("Undyne SDL2 Refactored");
 
@@ -131,8 +142,16 @@ int main(int, char *[]) {
 
         Scene::get().cleanup_marked_objects();
 
-        // The screens before the battle remove themselves when they're done (see Lobby.h)
-        bool in_lobby_screens = Scene::get().object_exists("Lobby") || Scene::get().object_exists("CodeEntry") || Scene::get().object_exists("WaitingRoom");
+        // An online match has ended. Remove the battle here, before any object updates. If GameManager
+        // did it during its own update, an attack updating after it could still spawn an arrow, and
+        // next frame that arrow would crash the game looking for the removed heart
+        if (battle_started && Scene::get().object_exists("MatchEnded")) {
+            remove_battle_objects();
+            battle_started = false; // So the player can start another battle from the menu
+        }
+
+        // The screens outside the battle remove themselves when they're done (see Lobby.h)
+        bool in_lobby_screens = Scene::get().object_exists("Lobby") || Scene::get().object_exists("CodeEntry") || Scene::get().object_exists("WaitingRoom") || Scene::get().object_exists("MatchEnded");
         if (!battle_started && !in_lobby_screens) {
             spawn_battle_objects();
             battle_started = true;

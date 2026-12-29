@@ -25,11 +25,21 @@ void WaitingRoom::show_back_button(bool show) {
 void WaitingRoom::go_back_to_menu() {
     show_back_button(false);
 
-    // Removing the session closes the connection, and the relay then ends the room
+    // Removing the session closes the connection
     Scene::get().find_object_by_name("MultiplayerSession")->m_to_be_removed = true;
 
     Scene::get().spawn(std::make_unique<Lobby>());
     m_to_be_removed = true;
+}
+
+void WaitingRoom::reconnect() {
+    // Replace the closed connection with a new one
+    Scene::get().find_object_by_name("MultiplayerSession")->m_to_be_removed = true;
+    Scene::get().spawn(std::make_unique<MultiplayerSession>());
+
+    // The relay keeps our room for 2 minutes, so we join it again like a partner would
+    m_room_request = "join " + m_room_code;
+    m_request_sent = false;
 }
 
 void WaitingRoom::update() {
@@ -56,9 +66,9 @@ void WaitingRoom::update() {
     while (network.has_message()) {
         std::string message = network.take_message();
         if (message == "start") {
-            if (m_room_request == "create") {
+            if (!m_room_code.empty()) { // Only the creator gets the code from the relay
                 session->m_i_created_the_room = true;
-                session->m_room_code = m_room_code; // The relay sent it to us
+                session->m_room_code = m_room_code;
             } else {
                 session->m_i_created_the_room = false;
                 const std::string JOIN_PREFIX = "join ";
@@ -81,7 +91,12 @@ void WaitingRoom::update() {
     }
 
     if (network.is_closed()) {
-        m_error = "Can't reach the server";
+        // If we never got to send the request, connecting failed, so don't try again
+        if (!m_room_code.empty() && m_request_sent) {
+            reconnect();
+        } else {
+            m_error = "Can't reach the server";
+        }
     }
 }
 

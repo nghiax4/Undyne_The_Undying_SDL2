@@ -4,10 +4,14 @@ player's messages to their partner.
 Protocol (plain text):
     Before a player is in a room:
         "create"       -> "room <CODE>"
-        "join <CODE>"  -> "start" to both players,
+        "join <CODE>"  -> "start" to both players once two are in,
                           or "no such room" / "room full"
         anything else  -> "unknown message"
-    In a room:
+    Waiting alone in a room:
+        the player leaves -> the relay keeps the room for a while, because
+                          phones drop the connection when switching apps.
+                          They can come back with "join <CODE>"
+    With a partner in the room:
         any message    -> forwarded to the partner
         a player leaves -> the partner gets "partner left", and the
                           relay closes the partner's connection too
@@ -25,11 +29,15 @@ HOST = "localhost"
 PORT = 8765
 CODE_LENGTH = 4
 ROOM_SIZE = 2
+KEEP_EMPTY_ROOM_SECONDS = 120
 
 log = logging.getLogger("relay")
 
 # Room code -> the connections in that room.
 rooms: dict[str, list[ServerConnection]] = {}
+
+# Room code -> the timer that will delete that room. Only empty rooms have one.
+delete_timers: dict[str, asyncio.TimerHandle] = {}
 
 
 def new_code() -> str:
@@ -70,25 +78,53 @@ async def enter_room(websocket: ServerConnection, message: str) -> str | None:
             elif len(room) >= ROOM_SIZE:
                 await websocket.send("room full")
             else:
+                # Someone is in the room again, so don't delete it
+                if code in delete_timers:
+                    delete_timers.pop(code).cancel()
                 room.append(websocket)
-                log.info("room %s started", code)
-                for player in room:
-                    await send_quietly(player, "start")
+                log.info("room %s joined", code)
+                if len(room) == ROOM_SIZE:
+                    log.info("room %s started", code)
+                    for player in room:
+                        await send_quietly(player, "start")
                 return code
         case _:
             await websocket.send("unknown message")
     return None
 
 
-async def leave_room(websocket: ServerConnection, code: str) -> None:
-    """End a player's room, telling and disconnecting their partner.
+def delete_empty_room(code: str) -> None:
+    # Joining cancels the timer that runs this, so nobody can be in the room
+    assert len(rooms[code]) == 0
+    del rooms[code]
+    del delete_timers[code]
+    log.info("room %s deleted, nobody came back", code)
 
-    Both players run this when they leave, in either order. Whoever runs it
+
+async def leave_room(websocket: ServerConnection, code: str) -> None:
+    """Take a player out of their room.
+
+    If they were waiting alone, the room is kept for a while so they can come
+    back. If the match had started, the room ends, and their partner is told
+    and disconnected.
+
+    When a match ends, both players run this, in either order. Whoever runs it
     first takes the room out of `rooms`; the second finds it gone already.
     """
-    room = rooms.pop(code, None)
+    room = rooms.get(code)
     if room is None:
         return
+
+    if len(room) < ROOM_SIZE:
+        room.remove(websocket)
+        log.info("room %s is empty", code)
+        # call_later runs the function after that many seconds, without waiting here
+        delete_timers[code] = asyncio.get_running_loop().call_later(
+            KEEP_EMPTY_ROOM_SECONDS, delete_empty_room, code
+        )
+        return
+
+    del rooms[code]
     log.info("room %s ended", code)
     for player in room:
         if player is not websocket:

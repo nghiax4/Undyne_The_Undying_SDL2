@@ -118,8 +118,6 @@ int main(int, char *[]) {
     Scene::get().spawn(std::make_unique<HelpText>());
     Scene::get().spawn(std::make_unique<VirtualController>());
 
-    start_music();
-
     bool battle_started = false;
     bool running = true;
 
@@ -147,6 +145,7 @@ int main(int, char *[]) {
         // next frame that arrow would crash the game looking for the removed heart
         if (battle_started && Scene::get().object_exists("MatchEnded")) {
             remove_battle_objects();
+            Mix_HaltMusic();
             battle_started = false; // So the player can start another battle from the menu
         }
 
@@ -154,6 +153,7 @@ int main(int, char *[]) {
         bool in_lobby_screens = Scene::get().object_exists("Lobby") || Scene::get().object_exists("CodeEntry") || Scene::get().object_exists("WaitingRoom") || Scene::get().object_exists("MatchEnded");
         if (!battle_started && !in_lobby_screens) {
             spawn_battle_objects();
+            start_music();
             battle_started = true;
         }
 

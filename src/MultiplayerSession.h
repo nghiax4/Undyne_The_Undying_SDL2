@@ -14,6 +14,7 @@ struct MultiplayerSession : public GameObject {
 
     MultiplayerSession() {
         m_obj_name = "MultiplayerSession";
-        m_network.connect("ws://localhost:8765");
+        // To test with a relay on this computer instead, use "ws://localhost:8765"
+        m_network.connect("wss://undyne-relay.duckdns.org:443");
     }
 };
